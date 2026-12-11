@@ -41,6 +41,7 @@ Implementation is reviewed, tests pass, docs are updated, evidence is linked, se
 - [#5 Verification and ranking](https://github.com/easingai-founder/easingai-engine/issues/5)
 - [#6 Opportunity Command Center integration](https://github.com/easingai-founder/easingai-engine/issues/6)
 - [#7 CI, security and operations](https://github.com/easingai-founder/easingai-engine/issues/7)
+- [Vendor & zero-cost tool scorecard](docs/VENDOR_SCORECARD.md)
 
 ## Daily execution log
 Record each day: date/time (Asia/Kolkata), issue worked, changes/commit/PR, tests and evidence, provider usage and spend, blockers, and next action. If no verified change occurred, explicitly record no change.
