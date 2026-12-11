@@ -31,7 +31,7 @@ Open http://127.0.0.1:8000/docs.
 - `GET /health/live` — process liveness.
 - `GET /health/ready` — readiness and registered provider count.
 - `GET /v1/providers` — provider metadata; never returns credentials.
-- `POST /v1/search` — normalized search request routed to an enabled provider.
+- `POST /v1/search` — normalized search request routed to an enabled provider.\n- `POST /v1/fetch` — fetch up to 10 public source URLs through an enabled fetch provider; local/internal hosts and non-public IPs are rejected.
 - `POST /v1/opportunities/normalize` — normalize, deduplicate and rank supplied source-backed opportunity records.
 
 ## Configuration
