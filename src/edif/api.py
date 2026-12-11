@@ -154,7 +154,7 @@ async def search(request: SearchRequest) -> SearchResponse:
 @app.post("/v1/fetch", response_model=FetchResponse, tags=["sources"])
 async def fetch_sources(request: FetchRequest) -> FetchResponse:
     for url in request.urls:
-        host = url.host.lower().rstrip(".")
+        host = (url.host or "").lower().rstrip(".")\n        if not host:\n            raise HTTPException(status_code=400, detail="A valid hostname is required")
         if host == "localhost" or host.endswith((".localhost", ".local", ".internal", ".test")):
             raise HTTPException(status_code=400, detail="Local and internal hosts are not allowed")
         try:
