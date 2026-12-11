@@ -43,5 +43,15 @@ Implementation is reviewed, tests pass, docs are updated, evidence is linked, se
 - [#7 CI, security and operations](https://github.com/easingai-founder/easingai-engine/issues/7)
 - [Vendor & zero-cost tool scorecard](docs/VENDOR_SCORECARD.md)
 
+## Current build status
+
+- **Foundation scaffold:** FastAPI app, provider protocol/registry, provider metadata, normalized opportunity/evidence contracts and spend guard committed on the feature branch.
+- **Signal Radar core:** deterministic deduplication, freshness marking and conflicting-field detection implemented. Live external discovery adapters are not yet enabled.
+- **Operations:** liveness/readiness, provider inventory and usage endpoints added. CI runs Ruff, mypy and pytest.
+- **Safety:** no paid provider requests, credentials or database configured. Demo provider performs no network calls and intentionally returns no fabricated records.
+- **Latest verified CI:** successful GitHub Actions run for commit `bed1609db017fcac5ed3df9ad30315d8a947b7fa` (Ruff, mypy, pytest).
+- **Known blockers before deployment:** API authentication/authorization is not implemented; usage ledger is in-memory; live vendor adapter credentials/quotas are unverified. Do not expose the API publicly yet.
+
 ## Daily execution log
-Record each day: date/time (Asia/Kolkata), issue worked, changes/commit/PR, tests and evidence, provider usage and spend, blockers, and next action. If no verified change occurred, explicitly record no change.
+
+- **2026-12-11:** Implemented initial EDIF API scaffold, provider abstraction and spend guard; added Signal Radar normalization/deduplication/conflict detection, docs, operations runbook, and GitHub Actions CI. Latest CI passed (Ruff, mypy, pytest). No external provider calls; spend $0. Next: strengthen tests and security, then implement a verified free discovery adapter.
