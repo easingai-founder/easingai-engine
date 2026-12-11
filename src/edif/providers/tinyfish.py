@@ -7,6 +7,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 import httpx
+from pydantic import HttpUrl, TypeAdapter
 
 from edif.models import (
     Evidence,
@@ -17,6 +18,9 @@ from edif.models import (
     ProviderSearchResult,
     SearchRequest,
 )
+
+
+HTTP_URL_ADAPTER = TypeAdapter(HttpUrl)
 
 
 class TinyFishSearchProvider:
@@ -120,7 +124,7 @@ class TinyFishSearchProvider:
                     geography=request.geography,
                     evidence=[
                         Evidence(
-                            source_url=source_url,
+                            source_url=HTTP_URL_ADAPTER.validate_python(source_url),
                             excerpt=excerpt,
                             retrieved_at=retrieved_at,
                         )
