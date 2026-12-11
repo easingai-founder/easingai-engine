@@ -1,6 +1,7 @@
 """FastAPI application for EDIF."""
 from __future__ import annotations
 
+import asyncio
 import hmac
 import ipaddress
 import logging
@@ -169,7 +170,8 @@ async def fetch_sources(request: FetchRequest) -> FetchResponse:
         fetch_method = getattr(provider, "fetch", None)
         if fetch_method is None:
             raise ProviderNotFound("Selected provider does not implement fetch")
-        result = await fetch_method(request)
+        timeout = min(provider.metadata.timeout_seconds, settings.request_timeout_seconds)
+        result = await asyncio.wait_for(fetch_method(request), timeout=timeout)
         ledger.record(provider.metadata)
         return FetchResponse(
             provider_id=result.provider_id,
