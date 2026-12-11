@@ -19,7 +19,8 @@ Client -> FastAPI -> SearchService -> ProviderRegistry -> ProviderAdapter
 3. **Fail closed on spend:** paid providers and non-zero-cost operations are rejected by default.
 4. **Evidence first:** opportunity data requires at least one source URL; unknown deadline, eligibility and benefits remain null/empty.
 5. **No synthetic opportunities:** the demo adapter returns no records rather than fabricated examples.
-6. **Server-side credentials only:** adapters read secrets from deployment environment/secret manager; API responses never expose them.\n7. **Source URL guard:** fetch endpoint rejects localhost, common internal hostnames and non-public IP literals. Keep API private; DNS-based private-address resolution is not guaranteed by this lightweight check.
+6. **Server-side credentials only:** adapters read secrets from deployment environment/secret manager; API responses never expose them.
+7. **Source URL guard:** fetch endpoint rejects localhost, common internal hostnames and non-public IP literals. Keep API private; DNS-based private-address resolution is not guaranteed by this lightweight check.
 
 ## Current limitations
 
