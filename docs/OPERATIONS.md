@@ -14,7 +14,7 @@ uvicorn edif.api:app --host 127.0.0.1 --port 8000
 - Liveness: `GET /health/live`
 - Readiness: `GET /health/ready`
 - Provider inventory: `GET /v1/providers`
-- Usage: `GET /v1/usage`
+- Usage: `GET /v1/usage`\n- Source retrieval: `POST /v1/fetch` (TinyFish Search/Fetch must be enabled with a server-side key)
 
 The usage ledger is process-local and resets on restart. Paid providers remain disabled by default.
 
