@@ -21,6 +21,7 @@ from edif.models import (
     SearchResponse,
 )
 from edif.providers.empty import EmptyDemoProvider
+from edif.providers.tinyfish import TinyFishSearchProvider
 from edif.registry import ProviderNotFound, ProviderRegistry
 from edif.service import SearchService
 from edif.signal_radar import normalize_opportunities
@@ -30,6 +31,9 @@ logging.basicConfig(level=settings.log_level, format="%(message)s")
 logger = logging.getLogger("edif")
 registry = ProviderRegistry()
 registry.register(EmptyDemoProvider())
+tinyfish_provider = TinyFishSearchProvider.from_env()
+if tinyfish_provider is not None:
+    registry.register(tinyfish_provider)
 ledger = SpendLedger()
 search_service = SearchService(registry, settings, ledger)
 
