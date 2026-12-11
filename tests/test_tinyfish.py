@@ -25,33 +25,40 @@ def test_tinyfish_search_maps_structured_results_without_verifying_them() -> Non
             },
         )
 
-    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-    provider = TinyFishSearchProvider(api_key="test-secret", client=client)
-    result = asyncio.run(
-        provider.search(
-            SearchRequest(
-                query="AI startup credits",
-                category=OpportunityCategory.CREDITS,
+    async def run_search():
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        provider = TinyFishSearchProvider(api_key="test-secret", client=client)
+        try:
+            return await provider.search(
+                SearchRequest(
+                    query="AI startup credits",
+                    category=OpportunityCategory.CREDITS,
+                )
             )
-        )
-    )
-    asyncio.run(client.aclose())
+        finally:
+            await client.aclose()
 
+    result = asyncio.run(run_search())
     assert result.provider_id == "tinyfish-search"
     assert len(result.items) == 1
     assert str(result.items[0].evidence[0].source_url) == "https://example.org/programme"
     assert result.items[0].status == "unverified"
     assert result.items[0].confidence == 0.45
+    assert result.items[0].organizer is None
 
 
 def test_tinyfish_skips_malformed_results() -> None:
     def handler(_: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"results": [{"title": "Missing URL"}, "bad"]})
 
-    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-    provider = TinyFishSearchProvider(api_key="test-secret", client=client)
-    result = asyncio.run(provider.search(SearchRequest(query="startup programme")))
-    asyncio.run(client.aclose())
+    async def run_search():
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        provider = TinyFishSearchProvider(api_key="test-secret", client=client)
+        try:
+            return await provider.search(SearchRequest(query="startup programme"))
+        finally:
+            await client.aclose()
 
+    result = asyncio.run(run_search())
     assert result.items == []
     assert len(result.warnings) == 2
