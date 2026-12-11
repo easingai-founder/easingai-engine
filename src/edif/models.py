@@ -96,3 +96,29 @@ class NormalizeResponse(BaseModel):
     total_received: int
     total_unique: int
     items: list[Opportunity]
+
+class FetchRequest(BaseModel):
+    urls: list[HttpUrl] = Field(min_length=1, max_length=10)
+
+
+class FetchedPage(BaseModel):
+    url: HttpUrl
+    title: str | None = None
+    text: str
+    retrieved_at: datetime = Field(default_factory=utc_now)
+
+
+class ProviderFetchResult(BaseModel):
+    provider_id: str
+    pages: list[FetchedPage] = Field(default_factory=list)
+    errors: list[str] = Field(default_factory=list)
+    retrieved_at: datetime = Field(default_factory=utc_now)
+    latency_ms: float = Field(default=0, ge=0)
+
+
+class FetchResponse(BaseModel):
+    provider_id: str
+    pages: list[FetchedPage]
+    errors: list[str] = Field(default_factory=list)
+    retrieved_at: datetime = Field(default_factory=utc_now)
+    latency_ms: float = Field(default=0, ge=0)
