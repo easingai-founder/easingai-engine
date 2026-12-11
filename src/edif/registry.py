@@ -28,8 +28,7 @@ class ProviderRegistry:
             if ProviderOperation.SEARCH not in provider.metadata.operations:
                 raise ProviderNotFound(f"Provider does not support search: {provider_id}")
             return provider
-        candidates = sorted(self._providers.values(), key=lambda item: item.metadata.provider_id)
-        for provider in candidates:
+        for provider in self._providers.values():
             metadata: ProviderMetadata = provider.metadata
             if metadata.enabled and ProviderOperation.SEARCH in metadata.operations:
                 return provider
