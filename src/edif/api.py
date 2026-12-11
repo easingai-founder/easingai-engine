@@ -1,0 +1,79 @@
+"""FastAPI application for EDIF."""
+from __future__ import annotations
+import logging
+from contextlib import asynccontextmanager
+from uuid import uuid4
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+from edif.budget import BudgetRejected, SpendLedger
+from edif.config import Settings
+from edif.models import NormalizeRequest, NormalizeResponse, SearchRequest, SearchResponse
+from edif.providers.empty import EmptyDemoProvider
+from edif.registry import ProviderNotFound, ProviderRegistry
+from edif.service import SearchService
+from edif.signal_radar import normalize_opportunities
+
+settings = Settings.from_env()
+logging.basicConfig(level=settings.log_level, format="%(message)s")
+logger = logging.getLogger("edif")
+registry = ProviderRegistry()
+registry.register(EmptyDemoProvider())
+ledger = SpendLedger()
+search_service = SearchService(registry, settings, ledger)
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    logger.info("edif_started environment=%s providers=%s", settings.environment, len(registry.list_metadata()))
+    yield
+    logger.info("edif_stopped")
+
+app = FastAPI(title="EasingAI EDIF API", version="0.1.0", description="Provider-neutral data intelligence API. External providers are disabled until verified.", lifespan=lifespan)
+
+@app.middleware("http")
+async def request_context(request: Request, call_next):
+    request_id = request.headers.get("x-request-id", str(uuid4()))
+    response = await call_next(request)
+    response.headers["x-request-id"] = request_id
+    return response
+
+@app.exception_handler(BudgetRejected)
+async def budget_rejected_handler(_: Request, exc: BudgetRejected) -> JSONResponse:
+    return JSONResponse(status_code=403, content={"detail": str(exc), "code": "provider_budget_rejected"})
+
+@app.exception_handler(ProviderNotFound)
+async def provider_not_found_handler(_: Request, exc: ProviderNotFound) -> JSONResponse:
+    return JSONResponse(status_code=404, content={"detail": str(exc), "code": "provider_not_found"})
+
+@app.get("/health/live", tags=["health"])
+async def liveness() -> dict[str, str]:
+    return {"status": "alive"}
+
+@app.get("/health/ready", tags=["health"])
+async def readiness() -> dict[str, object]:
+    providers = registry.list_metadata()
+    return {"status": "ready", "registered_providers": len(providers), "enabled_providers": sum(p.enabled for p in providers)}
+
+@app.get("/v1/providers", tags=["providers"])
+async def list_providers():
+    return registry.list_metadata()
+
+@app.post("/v1/search", response_model=SearchResponse, tags=["search"])
+async def search(request: SearchRequest) -> SearchResponse:
+    try:
+        return await search_service.search(request)
+    except (BudgetRejected, ProviderNotFound):
+        raise
+    except TimeoutError as exc:
+        logger.warning("provider_timeout provider=%s", request.provider_id or "auto")
+        raise HTTPException(status_code=504, detail="Provider request timed out") from exc
+    except Exception as exc:
+        logger.exception("provider_failure provider=%s", request.provider_id or "auto")
+        raise HTTPException(status_code=502, detail="Provider operation failed") from exc
+
+@app.post("/v1/opportunities/normalize", response_model=NormalizeResponse, tags=["signal-radar"])
+async def normalize(request: NormalizeRequest) -> NormalizeResponse:
+    return normalize_opportunities(request.items, request.freshness_days)
+
+@app.get("/v1/usage", tags=["operations"])
+async def usage() -> dict[str, float | str]:
+    return {"ledger": "in_memory_process_local", "spent_today_usd": round(ledger.spent_today_usd, 8), "daily_ceiling_usd": settings.max_daily_spend_usd, "paid_providers_allowed": str(settings.allow_paid_providers).lower()}
