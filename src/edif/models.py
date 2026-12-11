@@ -1,13 +1,13 @@
 """Stable API contracts shared by provider adapters and Signal Radar."""
 from __future__ import annotations
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
 from urllib.parse import urlparse
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
 def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 class OpportunityCategory(StrEnum):
     HACKATHON = "hackathon"
