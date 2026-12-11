@@ -55,7 +55,7 @@ def normalize_opportunities(
         else:
             newest_evidence = max(e.retrieved_at for e in item.evidence)
             if newest_evidence < stale_before and item.status != EvidenceStatus.CONFLICTED:
-                item = item.model_copy(update={"status": EvidenceStatus.STALE"})
+                item = item.model_copy(update={"status": EvidenceStatus.STALE})
         normalized.append(item)
 
     normalized.sort(key=lambda item: (-item.confidence, item.title.casefold()))
