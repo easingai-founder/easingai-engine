@@ -43,3 +43,14 @@ def test_conflicting_source_values_are_flagged() -> None:
     assert result.total_unique == 1
     assert result.items[0].status == EvidenceStatus.CONFLICTED
     assert "deadline" in result.items[0].conflict_fields
+
+def test_bearer_auth_protects_api_routes_but_not_health(monkeypatch) -> None:
+    monkeypatch.setenv("EDIF_API_KEY", "test-api-key")
+    with TestClient(app) as client:
+        assert client.get("/health/live").status_code == 200
+        assert client.get("/v1/providers").status_code == 401
+        response = client.get(
+            "/v1/providers",
+            headers={"Authorization": "Bearer test-api-key"},
+        )
+        assert response.status_code == 200
