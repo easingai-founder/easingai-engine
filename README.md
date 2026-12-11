@@ -11,7 +11,7 @@ EDIF (EasingAI Data Intelligence Framework) is a provider-agnostic data intellig
 - Normalized source/provenance models and deterministic deduplication/freshness helpers for Signal Radar.
 - Automated tests and GitHub Actions CI.
 
-No external vendor API is called by the MVP. No database is required. The demo provider returns an empty result set until a verified provider adapter is configured.
+The default demo provider makes no network requests and returns no fabricated records. An optional TinyFish Search adapter is included; it remains disabled unless both `EDIF_ENABLE_TINYFISH_SEARCH=true` and a server-side `TINYFISH_API_KEY` are configured. TinyFish Search is used only within its published free limits; no wallet-metered Agent or Browser calls are made. No database is required.
 
 ## Quick start
 
@@ -21,7 +21,7 @@ Requires Python 3.11+.
 python -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
-uvicorn edif.api:app --reload
+uvicorn edif.api:app --reload --env-file .env
 ```
 
 Open http://127.0.0.1:8000/docs.
