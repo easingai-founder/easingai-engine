@@ -63,6 +63,7 @@ class Opportunity(BaseModel):
     evidence: list[Evidence] = Field(min_length=1)
     confidence: float = Field(default=0.5, ge=0, le=1)
     status: EvidenceStatus = EvidenceStatus.UNVERIFIED
+    conflict_fields: list[str] = Field(default_factory=list)
     metadata: dict[str, Any] = Field(default_factory=dict)
 
     @property
