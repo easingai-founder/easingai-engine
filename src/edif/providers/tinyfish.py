@@ -111,11 +111,11 @@ class TinyFishSearchProvider:
             snippet = raw.get("snippet")
             excerpt = snippet[:2000] if isinstance(snippet, str) else None
             site_name = raw.get("site_name")
-            organizer = site_name if isinstance(site_name, str) else None
+            source_site_name = site_name if isinstance(site_name, str) else None
             items.append(
                 Opportunity(
                     title=title[:300],
-                    organizer=organizer,
+                    organizer=None,
                     category=request.category or OpportunityCategory.OTHER,
                     geography=request.geography,
                     evidence=[
@@ -125,7 +125,7 @@ class TinyFishSearchProvider:
                             retrieved_at=retrieved_at,
                         )
                     ],
-                    confidence=0.45,
+                    confidence=0.45,\n                    metadata={"source_site_name": source_site_name} if source_site_name else {},
                 )
             )
 
