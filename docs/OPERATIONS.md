@@ -20,7 +20,7 @@ The usage ledger is process-local and resets on restart. Paid providers remain d
 
 ## Deployment safety
 
-Deploy only to private/staging until authentication is implemented. Configure environment through the host secret facility. Keep paid providers disabled and daily ceiling at zero. Verify CI and health endpoints before exposing routes. Never put vendor keys in frontend variables or repository files.
+Use `EDIF_API_KEY` as a server-side secret. In production, non-health routes return 503 if it is missing; when configured, all non-health routes require `Authorization: Bearer <key>`. This is a shared service token, not user/role authorization, so keep the API private until stronger identity and abuse controls exist. Configure TinyFish keys through the host secret facility only. Keep paid providers disabled and daily ceiling at zero. Verify CI and health endpoints before exposing routes. Never put vendor keys in frontend variables or repository files.
 
 ## Rollback
 
