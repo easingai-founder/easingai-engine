@@ -46,7 +46,7 @@ Implementation is reviewed, tests pass, docs are updated, evidence is linked, se
 ## Current build status
 
 - **Foundation scaffold:** FastAPI app, provider protocol/registry, provider metadata, normalized opportunity/evidence contracts and spend guard committed on the feature branch.
-- **Signal Radar core:** deterministic deduplication, freshness marking and conflicting-field detection implemented. Optional TinyFish Search adapter is implemented; it remains disabled until a server-side API key is configured and explicitly enabled.
+- **Signal Radar core:** deterministic deduplication, freshness marking and conflicting-field detection implemented. Optional TinyFish Search and Fetch adapters are implemented; they remain disabled until a server-side API key is configured and explicitly enabled.
 - **Operations:** liveness/readiness, provider inventory, usage/request counters and bearer-token API authentication added. Production requests fail closed if the API key is missing. CI runs Ruff, mypy and pytest.
 - **Safety:** no paid provider requests, credentials or database configured. Demo provider performs no network calls and intentionally returns no fabricated records.
 - **Latest verified CI:** successful GitHub Actions run for commit `bed1609db017fcac5ed3df9ad30315d8a947b7fa` (Ruff, mypy, pytest).
@@ -54,4 +54,4 @@ Implementation is reviewed, tests pass, docs are updated, evidence is linked, se
 
 ## Daily execution log
 
-- **2026-12-11:** Implemented EDIF API scaffold, provider abstraction, deny-by-default spend guard, optional TinyFish Search adapter, Signal Radar normalization/deduplication/conflict detection, bearer-token auth, request counters, docs and GitHub Actions CI. Latest CI passed (Ruff, mypy, pytest). No external provider calls; spend $0. Next: source fetching/verification and production-grade auth/usage controls.
+- **2026-12-11:** Implemented EDIF API scaffold, provider abstraction, deny-by-default spend guard, optional TinyFish Search adapter, Signal Radar normalization/deduplication/conflict detection, bearer-token auth, request counters, docs and GitHub Actions CI. Latest CI passed (Ruff, mypy, pytest). No external provider calls; spend $0. Next: evidence-to-opportunity verification and production-grade auth/usage controls.
