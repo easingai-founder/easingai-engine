@@ -24,7 +24,7 @@ Client -> FastAPI -> SearchService -> ProviderRegistry -> ProviderAdapter
 ## Current limitations
 
 - Spend ledger is in-memory and process-local; it is not a durable cross-worker financial ledger.
-- Demo adapter makes no network requests. TinyFish, Exa, Gemini and AIsa adapters remain unimplemented pending auth, quota, billing and data-use verification.
+- The demo adapter makes no network requests. An optional TinyFish Search adapter is implemented and remains disabled unless explicitly enabled with a server-side API key. It is limited to the free Search endpoint; TinyFish Fetch/Agent/Browser are not invoked. Exa, Gemini and AIsa adapters remain unimplemented pending auth, quota, billing and data-use verification.
 - Normalization endpoint accepts caller-supplied records; production source verification and persistent deduplication are future work.
 - Authentication/authorization is not included. Do not expose this API publicly until an auth and abuse-control layer is added.
 
