@@ -34,3 +34,12 @@ def test_stale_evidence_is_marked_stale() -> None:
     item = Opportunity(title="Old Program", evidence=[old])
     result = normalize_opportunities([item], freshness_days=30)
     assert result.items[0].status == EvidenceStatus.STALE
+
+def test_conflicting_source_values_are_flagged() -> None:
+    evidence = Evidence(source_url="https://example.org/conflict", retrieved_at=utc_now())
+    first = Opportunity(title="Conflicted Grant", deadline=utc_now(), evidence=[evidence])
+    second = first.model_copy(update={"deadline": utc_now() + timedelta(days=10)})
+    result = normalize_opportunities([first, second])
+    assert result.total_unique == 1
+    assert result.items[0].status == EvidenceStatus.CONFLICTED
+    assert "deadline" in result.items[0].conflict_fields
