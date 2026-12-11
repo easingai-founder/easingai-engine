@@ -30,10 +30,10 @@ settings = Settings.from_env()
 logging.basicConfig(level=settings.log_level, format="%(message)s")
 logger = logging.getLogger("edif")
 registry = ProviderRegistry()
-registry.register(EmptyDemoProvider())
 tinyfish_provider = TinyFishSearchProvider.from_env()
 if tinyfish_provider is not None:
     registry.register(tinyfish_provider)
+registry.register(EmptyDemoProvider())
 ledger = SpendLedger()
 search_service = SearchService(registry, settings, ledger)
 
