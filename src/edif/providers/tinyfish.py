@@ -1,4 +1,4 @@
-"""TinyFish free Search API adapter (search only; no wallet-metered operations)."""
+"""TinyFish free Search and Fetch API adapter."""
 from __future__ import annotations
 
 import os
@@ -11,8 +11,11 @@ from pydantic import HttpUrl, TypeAdapter
 
 from edif.models import (
     Evidence,
+    FetchRequest,
+    FetchedPage,
     Opportunity,
     OpportunityCategory,
+    ProviderFetchResult,
     ProviderMetadata,
     ProviderOperation,
     ProviderSearchResult,
@@ -25,6 +28,7 @@ HTTP_URL_ADAPTER = TypeAdapter(HttpUrl)
 
 class TinyFishSearchProvider:
     SEARCH_URL = "https://api.search.tinyfish.ai"
+    FETCH_URL = "https://api.fetch.tinyfish.ai"
 
     def __init__(
         self,
@@ -60,14 +64,14 @@ class TinyFishSearchProvider:
     def metadata(self) -> ProviderMetadata:
         return ProviderMetadata(
             provider_id="tinyfish-search",
-            display_name="TinyFish Search",
-            operations=[ProviderOperation.SEARCH],
+            display_name="TinyFish Search and Fetch",
+            operations=[ProviderOperation.SEARCH, ProviderOperation.FETCH],
             enabled=True,
             paid=False,
             estimated_cost_usd=0.0,
             quota_description=(
-                "Published free allowance: 30 requests/minute and "
-                "500 requests/hour; verify account limits."
+                "Published free Search/Fetch allowances; verify current account limits "
+                "and enforce provider rate limits."
             ),
             timeout_seconds=self._timeout_seconds,
         )
@@ -139,4 +143,51 @@ class TinyFishSearchProvider:
             items=items,
             retrieved_at=retrieved_at,
             warnings=warnings,
+        )
+
+    async def fetch(self, request: FetchRequest) -> ProviderFetchResult:
+        headers = {"X-API-Key": self._api_key, "Content-Type": "application/json"}
+        body = {"urls": [str(url) for url in request.urls], "format": "markdown"}
+        owns_client = self._client is None
+        client = self._client or httpx.AsyncClient(timeout=self._timeout_seconds)
+        try:
+            response = await client.post(self.FETCH_URL, json=body, headers=headers)
+            response.raise_for_status()
+            payload: dict[str, Any] = response.json()
+        finally:
+            if owns_client:
+                await client.aclose()
+
+        raw_results = payload.get("results", [])
+        raw_errors = payload.get("errors", [])
+        if not isinstance(raw_results, list) or not isinstance(raw_errors, list):
+            raise ValueError("TinyFish Fetch returned an invalid response shape")
+
+        retrieved_at = datetime.now(UTC)
+        pages: list[FetchedPage] = []
+        errors = [str(error)[:500] for error in raw_errors[:20]]
+        for raw in raw_results:
+            if not isinstance(raw, dict):
+                errors.append("Skipped malformed fetched page.")
+                continue
+            raw_url = raw.get("url")
+            text = raw.get("text")
+            if not isinstance(raw_url, str) or not isinstance(text, str):
+                errors.append("Skipped fetched page missing URL or text.")
+                continue
+            title = raw.get("title")
+            pages.append(
+                FetchedPage(
+                    url=HTTP_URL_ADAPTER.validate_python(raw_url),
+                    title=title[:300] if isinstance(title, str) else None,
+                    text=text[:100_000],
+                    retrieved_at=retrieved_at,
+                )
+            )
+
+        return ProviderFetchResult(
+            provider_id=self.metadata.provider_id,
+            pages=pages,
+            errors=errors,
+            retrieved_at=retrieved_at,
         )
