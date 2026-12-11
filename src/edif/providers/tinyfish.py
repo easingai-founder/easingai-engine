@@ -129,7 +129,8 @@ class TinyFishSearchProvider:
                             retrieved_at=retrieved_at,
                         )
                     ],
-                    confidence=0.45,\n                    metadata={"source_site_name": source_site_name} if source_site_name else {},
+                    confidence=0.45,
+                    metadata={"source_site_name": source_site_name} if source_site_name else {},
                 )
             )
 
