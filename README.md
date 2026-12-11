@@ -1,1 +1,50 @@
-# easingai-engine
+# EasingAI Engine
+
+EDIF (EasingAI Data Intelligence Framework) is a provider-agnostic data intelligence and orchestration layer. Signal Radar is its first use case: discover and verify startup programmes, grants, credits, hackathons and developer opportunities.
+
+## Current implementation
+
+- FastAPI service with liveness and readiness endpoints.
+- Provider capability contracts and a replaceable adapter interface.
+- In-memory provider registry with a safe, empty-by-default demo adapter.
+- Deny-by-default spend guard. Paid provider operations are disabled unless explicitly enabled and bounded through environment configuration.
+- Normalized source/provenance models and deterministic deduplication/freshness helpers for Signal Radar.
+- Automated tests and GitHub Actions CI.
+
+No external vendor API is called by the MVP. No database is required. The demo provider returns an empty result set until a verified provider adapter is configured.
+
+## Quick start
+
+Requires Python 3.11+.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+uvicorn edif.api:app --reload
+```
+
+Open http://127.0.0.1:8000/docs.
+
+## Endpoints
+
+- `GET /health/live` — process liveness.
+- `GET /health/ready` — readiness and registered provider count.
+- `GET /v1/providers` — provider metadata; never returns credentials.
+- `POST /v1/search` — normalized search request routed to an enabled provider.
+- `POST /v1/opportunities/normalize` — normalize, deduplicate and rank supplied source-backed opportunity records.
+
+## Configuration
+
+Copy `.env.example` to `.env`. Defaults are intentionally safe: paid providers disabled, daily spend ceiling $0, timeout 10 seconds. The MVP does not call paid services.
+
+## Development checks
+
+```bash
+ruff check .
+ruff format --check .
+mypy src
+pytest
+```
+
+See [architecture](docs/ARCHITECTURE.md), [operations](docs/OPERATIONS.md), [vendor scorecard](docs/VENDOR_SCORECARD.md), and [agent prompts](docs/AGENT_EXECUTION_PROMPTS.md).
