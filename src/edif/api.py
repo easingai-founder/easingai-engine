@@ -1,162 +1,26 @@
-"""FastAPI application for EDIF."""
+"""Hard spend policy for provider operations."""
 from __future__ import annotations
-
-import hmac
-import logging
-import os
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-from typing import Any
-from uuid import uuid4
-
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
-from starlette.middleware.base import RequestResponseEndpoint
-from starlette.responses import Response
-
-from edif.budget import BudgetRejected, SpendLedger
+from dataclasses import dataclass
 from edif.config import Settings
-from edif.models import (
-    NormalizeRequest,
-    NormalizeResponse,
-    ProviderMetadata,
-    SearchRequest,
-    SearchResponse,
-)
-from edif.providers.empty import EmptyDemoProvider
-from edif.providers.tinyfish import TinyFishSearchProvider
-from edif.registry import ProviderNotFound, ProviderRegistry
-from edif.service import SearchService
-from edif.signal_radar import normalize_opportunities
+from edif.models import ProviderMetadata
 
-settings = Settings.from_env()
-logging.basicConfig(level=settings.log_level, format="%(message)s")
-logger = logging.getLogger("edif")
-registry = ProviderRegistry()
-tinyfish_provider = TinyFishSearchProvider.from_env()
-if tinyfish_provider is not None:
-    registry.register(tinyfish_provider)
-registry.register(EmptyDemoProvider())
-ledger = SpendLedger()
-search_service = SearchService(registry, settings, ledger)
+class BudgetRejected(RuntimeError):
+    """Raised when an operation violates the configured spend policy."""
 
+@dataclass(slots=True)
+class SpendLedger:
+    spent_today_usd: float = 0.0
 
-@asynccontextmanager
-async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    logger.info(
-        "edif_started environment=%s providers=%s",
-        settings.environment,
-        len(registry.list_metadata()),
-    )
-    yield
-    logger.info("edif_stopped")
+    def authorize(self, provider: ProviderMetadata, settings: Settings) -> None:
+        if not provider.enabled:
+            raise BudgetRejected(f"Provider '{provider.provider_id}' is disabled")
+        if provider.paid and not settings.allow_paid_providers:
+            raise BudgetRejected("Paid providers are disabled by policy")
+        if provider.estimated_cost_usd > 0 and not settings.allow_paid_providers:
+            raise BudgetRejected("Non-zero-cost operations are disabled by policy")
+        projected = self.spent_today_usd + provider.estimated_cost_usd
+        if projected > settings.max_daily_spend_usd:
+            raise BudgetRejected(f"Daily spend ceiling exceeded: {projected:.6f} > {settings.max_daily_spend_usd:.6f} USD")
 
-
-app = FastAPI(
-    title="EasingAI EDIF API",
-    version="0.1.0",
-    description=(
-        "Provider-neutral data intelligence API. "
-        "External providers are disabled until verified."
-    ),
-    lifespan=lifespan,
-)
-
-
-@app.middleware("http")
-async def request_context(
-    request: Request, call_next: RequestResponseEndpoint
-) -> Response:
-    request_id = request.headers.get("x-request-id", str(uuid4()))
-    is_health = request.url.path in {"/health/live", "/health/ready"}
-    configured_key = os.getenv("EDIF_API_KEY", "").strip()
-
-    if settings.environment.lower() == "production" and not configured_key and not is_health:
-        return JSONResponse(
-            status_code=503,
-            content={"detail": "API authentication is not configured", "code": "auth_not_configured"},
-            headers={"x-request-id": request_id},
-        )
-
-    if configured_key and not is_health:
-        authorization = request.headers.get("authorization", "")
-        supplied_key = authorization.removeprefix("Bearer ").strip()
-        if not hmac.compare_digest(supplied_key, configured_key):
-            return JSONResponse(
-                status_code=401,
-                content={"detail": "Valid bearer token required", "code": "unauthorized"},
-                headers={"x-request-id": request_id},
-            )
-
-    response = await call_next(request)
-    response.headers["x-request-id"] = request_id
-    return response
-
-
-@app.exception_handler(BudgetRejected)
-async def budget_rejected_handler(_: Request, exc: BudgetRejected) -> JSONResponse:
-    return JSONResponse(
-        status_code=403,
-        content={"detail": str(exc), "code": "provider_budget_rejected"},
-    )
-
-
-@app.exception_handler(ProviderNotFound)
-async def provider_not_found_handler(_: Request, exc: ProviderNotFound) -> JSONResponse:
-    return JSONResponse(
-        status_code=404,
-        content={"detail": str(exc), "code": "provider_not_found"},
-    )
-
-
-@app.get("/health/live", tags=["health"])
-async def liveness() -> dict[str, str]:
-    return {"status": "alive"}
-
-
-@app.get("/health/ready", tags=["health"])
-async def readiness() -> dict[str, object]:
-    providers = registry.list_metadata()
-    return {
-        "status": "ready",
-        "registered_providers": len(providers),
-        "enabled_providers": sum(provider.enabled for provider in providers),
-    }
-
-
-@app.get("/v1/providers", tags=["providers"])
-async def list_providers() -> list[ProviderMetadata]:
-    return registry.list_metadata()
-
-
-@app.post("/v1/search", response_model=SearchResponse, tags=["search"])
-async def search(request: SearchRequest) -> SearchResponse:
-    try:
-        return await search_service.search(request)
-    except (BudgetRejected, ProviderNotFound):
-        raise
-    except TimeoutError as exc:
-        logger.warning("provider_timeout provider=%s", request.provider_id or "auto")
-        raise HTTPException(status_code=504, detail="Provider request timed out") from exc
-    except Exception as exc:
-        logger.exception("provider_failure provider=%s", request.provider_id or "auto")
-        raise HTTPException(status_code=502, detail="Provider operation failed") from exc
-
-
-@app.post(
-    "/v1/opportunities/normalize",
-    response_model=NormalizeResponse,
-    tags=["signal-radar"],
-)
-async def normalize(request: NormalizeRequest) -> NormalizeResponse:
-    return normalize_opportunities(request.items, request.freshness_days)
-
-
-@app.get("/v1/usage", tags=["operations"])
-async def usage() -> dict[str, Any]:
-    return {
-        "ledger": "in_memory_process_local",
-        "spent_today_usd": round(ledger.spent_today_usd, 8),
-        "daily_ceiling_usd": settings.max_daily_spend_usd,
-        "paid_providers_allowed": str(settings.allow_paid_providers).lower(),
-    }
+    def record(self, provider: ProviderMetadata) -> None:
+        self.spent_today_usd += provider.estimated_cost_usd
