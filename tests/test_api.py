@@ -1,0 +1,36 @@
+from datetime import timedelta
+from fastapi.testclient import TestClient
+from edif.api import app
+from edif.models import Evidence, EvidenceStatus, Opportunity, OpportunityCategory, utc_now
+from edif.signal_radar import normalize_opportunities
+
+def test_health_and_provider_metadata() -> None:
+    with TestClient(app) as client:
+        assert client.get("/health/live").json()["status"] == "alive"
+        ready = client.get("/health/ready").json()
+        assert ready["status"] == "ready"
+        providers = client.get("/v1/providers").json()
+        assert providers[0]["provider_id"] == "demo-empty"
+        assert "api_key" not in providers[0]
+
+def test_search_uses_empty_demo_without_external_calls() -> None:
+    with TestClient(app) as client:
+        response = client.post("/v1/search", json={"query": "AI startup credits"})
+        assert response.status_code == 200
+        body = response.json()
+        assert body["items"] == []
+        assert "No external provider is configured" in body["warnings"][0]
+
+def test_normalization_deduplicates_by_source_and_title() -> None:
+    evidence = Evidence(source_url="https://example.org/program", retrieved_at=utc_now())
+    one = Opportunity(title="Example Program", category=OpportunityCategory.STARTUP_PROGRAM, evidence=[evidence])
+    two = one.model_copy(deep=True)
+    result = normalize_opportunities([one, two])
+    assert result.total_received == 2
+    assert result.total_unique == 1
+
+def test_stale_evidence_is_marked_stale() -> None:
+    old = Evidence(source_url="https://example.org/old", retrieved_at=utc_now() - timedelta(days=90))
+    item = Opportunity(title="Old Program", evidence=[old])
+    result = normalize_opportunities([item], freshness_days=30)
+    assert result.items[0].status == EvidenceStatus.STALE
