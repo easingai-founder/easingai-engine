@@ -46,12 +46,12 @@ Implementation is reviewed, tests pass, docs are updated, evidence is linked, se
 ## Current build status
 
 - **Foundation scaffold:** FastAPI app, provider protocol/registry, provider metadata, normalized opportunity/evidence contracts and spend guard committed on the feature branch.
-- **Signal Radar core:** deterministic deduplication, freshness marking and conflicting-field detection implemented. Live external discovery adapters are not yet enabled.
-- **Operations:** liveness/readiness, provider inventory and usage endpoints added. CI runs Ruff, mypy and pytest.
+- **Signal Radar core:** deterministic deduplication, freshness marking and conflicting-field detection implemented. Optional TinyFish Search adapter is implemented; it remains disabled until a server-side API key is configured and explicitly enabled.
+- **Operations:** liveness/readiness, provider inventory, usage/request counters and bearer-token API authentication added. Production requests fail closed if the API key is missing. CI runs Ruff, mypy and pytest.
 - **Safety:** no paid provider requests, credentials or database configured. Demo provider performs no network calls and intentionally returns no fabricated records.
 - **Latest verified CI:** successful GitHub Actions run for commit `bed1609db017fcac5ed3df9ad30315d8a947b7fa` (Ruff, mypy, pytest).
-- **Known blockers before deployment:** API authentication/authorization is not implemented; usage ledger is in-memory; live vendor adapter credentials/quotas are unverified. Do not expose the API publicly yet.
+- **Known blockers before deployment:** API bearer-token auth is a basic service key, not full user/role authorization; usage ledger is in-memory; TinyFish backend key and live quota are unverified. Keep the API private until identity, durable limits and deployment controls are completed.
 
 ## Daily execution log
 
-- **2026-12-11:** Implemented initial EDIF API scaffold, provider abstraction and spend guard; added Signal Radar normalization/deduplication/conflict detection, docs, operations runbook, and GitHub Actions CI. Latest CI passed (Ruff, mypy, pytest). No external provider calls; spend $0. Next: strengthen tests and security, then implement a verified free discovery adapter.
+- **2026-12-11:** Implemented EDIF API scaffold, provider abstraction, deny-by-default spend guard, optional TinyFish Search adapter, Signal Radar normalization/deduplication/conflict detection, bearer-token auth, request counters, docs and GitHub Actions CI. Latest CI passed (Ruff, mypy, pytest). No external provider calls; spend $0. Next: source fetching/verification and production-grade auth/usage controls.
