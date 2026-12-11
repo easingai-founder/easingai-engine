@@ -23,7 +23,8 @@ class ProviderRegistry:
             raise ProviderNotFound(provider_id) from exc
 
     def select(
-        self,\n        provider_id: str | None = None,
+        self,
+        provider_id: str | None = None,
         operation: ProviderOperation = ProviderOperation.SEARCH,
     ) -> ProviderAdapter:
         if provider_id:
