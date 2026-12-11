@@ -54,3 +54,10 @@ def test_bearer_auth_protects_api_routes_but_not_health(monkeypatch) -> None:
             headers={"Authorization": "Bearer test-api-key"},
         )
         assert response.status_code == 200
+
+def test_fetch_rejects_local_hosts_and_requires_fetch_capability() -> None:
+    with TestClient(app) as client:
+        local = client.post("/v1/fetch", json={"urls": ["http://localhost/admin"]})
+        assert local.status_code == 400
+        unavailable = client.post("/v1/fetch", json={"urls": ["https://example.org/source"]})
+        assert unavailable.status_code == 404
