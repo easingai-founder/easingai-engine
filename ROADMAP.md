@@ -54,4 +54,4 @@ Implementation is reviewed, tests pass, docs are updated, evidence is linked, se
 
 ## Daily execution log
 
-- **2026-12-11:** Implemented EDIF API scaffold, provider abstraction, deny-by-default spend guard, optional TinyFish Search adapter, Signal Radar normalization/deduplication/conflict detection, bearer-token auth, request counters, docs and GitHub Actions CI. Latest CI passed (Ruff, mypy, pytest). No external provider calls; spend $0. Next: evidence-to-opportunity verification and production-grade auth/usage controls.
+- **2026-12-11:** Implemented EDIF API scaffold, provider abstraction, deny-by-default spend guard, optional TinyFish Search/Fetch adapters, source retrieval endpoint, Signal Radar normalization/deduplication/conflict detection, bearer-token auth, request counters, docs and GitHub Actions CI. Latest CI passed (Ruff, mypy, pytest). No external provider calls; spend $0. Next: evidence-to-opportunity verification and production-grade auth/usage controls.
