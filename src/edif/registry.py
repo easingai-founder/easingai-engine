@@ -22,7 +22,10 @@ class ProviderRegistry:
         except KeyError as exc:
             raise ProviderNotFound(provider_id) from exc
 
-    def select(\n        self,\n        provider_id: str | None = None,\n        operation: ProviderOperation = ProviderOperation.SEARCH,\n    ) -> ProviderAdapter:
+    def select(
+        self,\n        provider_id: str | None = None,
+        operation: ProviderOperation = ProviderOperation.SEARCH,
+    ) -> ProviderAdapter:
         if provider_id:
             provider = self.get(provider_id)
             if operation not in provider.metadata.operations:
