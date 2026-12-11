@@ -74,7 +74,7 @@ Check these official pages again before implementation because vendor limits and
 ## Verification backlog
 
 - [ ] Vercel: confirm team authorization, list team projects, inspect linked Git repository and deployment status.
-- [ ] TinyFish: recheck wallet and confirm free Search/Fetch endpoints and quotas in current docs.
+- [ ] TinyFish: provision API key into server-side environment (never chat/source), explicitly enable Search, and verify the live integration. Recheck free Search/Fetch quotas before production.
 - [ ] Gemini: verify AI Studio account, selected model free-tier eligibility, quota, and data-use terms.
 - [ ] Exa: verify account authentication, plan, usage, and billing safeguards.
 - [ ] n8n: verify container/service version, backup freshness, and Docker health with appropriate host permissions.
