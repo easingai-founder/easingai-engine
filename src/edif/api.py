@@ -1,9 +1,12 @@
 """FastAPI application for EDIF."""
 from __future__ import annotations
 
+import hmac
 import logging
-from contextlib import asynccontextmanager
+import os
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Any
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request
@@ -65,6 +68,26 @@ async def request_context(
     request: Request, call_next: RequestResponseEndpoint
 ) -> Response:
     request_id = request.headers.get("x-request-id", str(uuid4()))
+    is_health = request.url.path in {"/health/live", "/health/ready"}
+    configured_key = os.getenv("EDIF_API_KEY", "").strip()
+
+    if settings.environment.lower() == "production" and not configured_key and not is_health:
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "API authentication is not configured", "code": "auth_not_configured"},
+            headers={"x-request-id": request_id},
+        )
+
+    if configured_key and not is_health:
+        authorization = request.headers.get("authorization", "")
+        supplied_key = authorization.removeprefix("Bearer ").strip()
+        if not hmac.compare_digest(supplied_key, configured_key):
+            return JSONResponse(
+                status_code=401,
+                content={"detail": "Valid bearer token required", "code": "unauthorized"},
+                headers={"x-request-id": request_id},
+            )
+
     response = await call_next(request)
     response.headers["x-request-id"] = request_id
     return response
@@ -130,7 +153,7 @@ async def normalize(request: NormalizeRequest) -> NormalizeResponse:
 
 
 @app.get("/v1/usage", tags=["operations"])
-async def usage() -> dict[str, float | str]:
+async def usage() -> dict[str, Any]:
     return {
         "ledger": "in_memory_process_local",
         "spent_today_usd": round(ledger.spent_today_usd, 8),
