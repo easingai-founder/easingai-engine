@@ -150,6 +150,44 @@ async def search(request: SearchRequest) -> SearchResponse:
         raise HTTPException(status_code=502, detail="Provider operation failed") from exc
 
 
+@app.post("/v1/fetch", response_model=FetchResponse, tags=["sources"])
+async def fetch_sources(request: FetchRequest) -> FetchResponse:
+    for url in request.urls:
+        host = url.host.lower().rstrip(".")
+        if host == "localhost" or host.endswith((".localhost", ".local", ".internal", ".test")):
+            raise HTTPException(status_code=400, detail="Local and internal hosts are not allowed")
+        try:
+            address = ipaddress.ip_address(host)
+        except ValueError:
+            address = None
+        if address is not None and not address.is_global:
+            raise HTTPException(status_code=400, detail="Non-public IP addresses are not allowed")
+
+    try:
+        provider = registry.select(operation=ProviderOperation.FETCH)
+        ledger.authorize(provider.metadata, settings)
+        fetch_method = getattr(provider, "fetch", None)
+        if fetch_method is None:
+            raise ProviderNotFound("Selected provider does not implement fetch")
+        result = await fetch_method(request)
+        ledger.record(provider.metadata)
+        return FetchResponse(
+            provider_id=result.provider_id,
+            pages=result.pages,
+            errors=result.errors,
+            retrieved_at=result.retrieved_at,
+            latency_ms=result.latency_ms,
+        )
+    except (BudgetRejected, ProviderNotFound):
+        raise
+    except TimeoutError as exc:
+        logger.warning("provider_fetch_timeout")
+        raise HTTPException(status_code=504, detail="Source fetch timed out") from exc
+    except Exception as exc:
+        logger.exception("provider_fetch_failure")
+        raise HTTPException(status_code=502, detail="Source fetch failed") from exc
+
+
 @app.post(
     "/v1/opportunities/normalize",
     response_model=NormalizeResponse,
