@@ -1,0 +1,63 @@
+from datetime import timedelta
+from fastapi.testclient import TestClient
+from edif.api import app
+from edif.models import Evidence, EvidenceStatus, Opportunity, OpportunityCategory, utc_now
+from edif.signal_radar import normalize_opportunities
+
+def test_health_and_provider_metadata() -> None:
+    with TestClient(app) as client:
+        assert client.get("/health/live").json()["status"] == "alive"
+        ready = client.get("/health/ready").json()
+        assert ready["status"] == "ready"
+        providers = client.get("/v1/providers").json()
+        assert providers[0]["provider_id"] == "demo-empty"
+        assert "api_key" not in providers[0]
+
+def test_search_uses_empty_demo_without_external_calls() -> None:
+    with TestClient(app) as client:
+        response = client.post("/v1/search", json={"query": "AI startup credits"})
+        assert response.status_code == 200
+        body = response.json()
+        assert body["items"] == []
+        assert "No external provider is configured" in body["warnings"][0]
+
+def test_normalization_deduplicates_by_source_and_title() -> None:
+    evidence = Evidence(source_url="https://example.org/program", retrieved_at=utc_now())
+    one = Opportunity(title="Example Program", category=OpportunityCategory.STARTUP_PROGRAM, evidence=[evidence])
+    two = one.model_copy(deep=True)
+    result = normalize_opportunities([one, two])
+    assert result.total_received == 2
+    assert result.total_unique == 1
+
+def test_stale_evidence_is_marked_stale() -> None:
+    old = Evidence(source_url="https://example.org/old", retrieved_at=utc_now() - timedelta(days=90))
+    item = Opportunity(title="Old Program", evidence=[old])
+    result = normalize_opportunities([item], freshness_days=30)
+    assert result.items[0].status == EvidenceStatus.STALE
+
+def test_conflicting_source_values_are_flagged() -> None:
+    evidence = Evidence(source_url="https://example.org/conflict", retrieved_at=utc_now())
+    first = Opportunity(title="Conflicted Grant", deadline=utc_now(), evidence=[evidence])
+    second = first.model_copy(update={"deadline": utc_now() + timedelta(days=10)})
+    result = normalize_opportunities([first, second])
+    assert result.total_unique == 1
+    assert result.items[0].status == EvidenceStatus.CONFLICTED
+    assert "deadline" in result.items[0].conflict_fields
+
+def test_bearer_auth_protects_api_routes_but_not_health(monkeypatch) -> None:
+    monkeypatch.setenv("EDIF_API_KEY", "test-api-key")
+    with TestClient(app) as client:
+        assert client.get("/health/live").status_code == 200
+        assert client.get("/v1/providers").status_code == 401
+        response = client.get(
+            "/v1/providers",
+            headers={"Authorization": "Bearer test-api-key"},
+        )
+        assert response.status_code == 200
+
+def test_fetch_rejects_local_hosts_and_requires_fetch_capability() -> None:
+    with TestClient(app) as client:
+        local = client.post("/v1/fetch", json={"urls": ["http://localhost/admin"]})
+        assert local.status_code == 400
+        unavailable = client.post("/v1/fetch", json={"urls": ["https://example.org/source"]})
+        assert unavailable.status_code == 404
