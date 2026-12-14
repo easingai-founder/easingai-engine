@@ -1,0 +1,78 @@
+from datetime import UTC, datetime, timedelta
+
+from edif.evidence_verification import ClaimStatus, verify_opportunity_claims
+from edif.models import Evidence, Opportunity
+
+
+NOW = datetime(2026, 12, 14, 12, 0, tzinfo=UTC)
+
+
+def opportunity(*, excerpt: str | None, retrieved_at: datetime | None = None,
+                conflict_fields: list[str] | None = None) -> Opportunity:
+    return Opportunity(
+        title="Free AI Hackathon",
+        deadline=datetime(2026, 12, 20, tzinfo=UTC),
+        eligibility="Students and early-stage founders",
+        benefits=["USD 500 in cloud credits"],
+        evidence=[Evidence(
+            source_url="https://example.org/program",
+            excerpt=excerpt,
+            retrieved_at=retrieved_at or NOW,
+        )],
+        conflict_fields=conflict_fields or [],
+    )
+
+
+def test_all_claims_verified_only_when_exact_phrases_appear_in_fresh_excerpt() -> None:
+    item = opportunity(
+        excerpt="Deadline 2026-12-20. Students and early-stage founders. USD 500 in cloud credits."
+    )
+    result = verify_opportunity_claims(item, now=NOW)
+    assert result.status is ClaimStatus.VERIFIED
+    assert result.verified_claim_count == 3
+    assert result.unverified_claim_count == 0
+
+
+def test_missing_claim_support_fails_closed() -> None:
+    result = verify_opportunity_claims(
+        opportunity(excerpt="Join our free AI hackathon."), now=NOW
+    )
+    assert result.status is ClaimStatus.UNVERIFIED
+    assert result.unverified_claim_count == 3
+    assert all(not claim.supporting_source_urls for claim in result.claims)
+
+
+def test_old_matching_excerpt_is_stale_not_verified() -> None:
+    old = NOW - timedelta(days=31)
+    result = verify_opportunity_claims(
+        opportunity(
+            excerpt="2026-12-20 Students and early-stage founders USD 500 in cloud credits",
+            retrieved_at=old,
+        ),
+        now=NOW,
+        freshness_days=30,
+    )
+    assert result.status is ClaimStatus.STALE
+    assert result.stale_claim_count == 3
+
+
+def test_existing_signal_radar_conflict_takes_precedence() -> None:
+    result = verify_opportunity_claims(
+        opportunity(
+            excerpt="2026-12-20 Students and early-stage founders USD 500 in cloud credits",
+            conflict_fields=["deadline"],
+        ),
+        now=NOW,
+    )
+    assert result.status is ClaimStatus.CONFLICTED
+    assert result.conflicted_claim_count == 3
+
+
+def test_empty_claim_set_is_not_implicitly_verified() -> None:
+    item = Opportunity(
+        title="General opportunity",
+        evidence=[Evidence(source_url="https://example.org", excerpt="General details", retrieved_at=NOW)],
+    )
+    result = verify_opportunity_claims(item, now=NOW)
+    assert result.status is ClaimStatus.VERIFIED
+    assert result.claims == []
