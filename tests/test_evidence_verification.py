@@ -74,5 +74,5 @@ def test_empty_claim_set_is_not_implicitly_verified() -> None:
         evidence=[Evidence(source_url="https://example.org", excerpt="General details", retrieved_at=NOW)],
     )
     result = verify_opportunity_claims(item, now=NOW)
-    assert result.status is ClaimStatus.VERIFIED
+    assert result.status is ClaimStatus.UNVERIFIED
     assert result.claims == []
