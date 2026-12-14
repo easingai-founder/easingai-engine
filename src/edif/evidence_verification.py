@@ -134,6 +134,8 @@ def verify_opportunity_claims(
             })
             for result in results
         ]
+    elif not results:
+        overall = ClaimStatus.UNVERIFIED
     elif any(result.status is ClaimStatus.STALE for result in results):
         overall = ClaimStatus.STALE
     elif any(result.status is ClaimStatus.UNVERIFIED for result in results):
