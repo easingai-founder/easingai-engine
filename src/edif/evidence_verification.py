@@ -153,3 +153,13 @@ def verify_opportunity_claims(
         conflicted_claim_count=sum(c.status is ClaimStatus.CONFLICTED for c in results),
         checked_at=checked_at,
     )
+
+
+class OpportunityAnalysisResponse(BaseModel):
+    """Normalized opportunities paired with claim verification results."""
+
+    model_config = ConfigDict(frozen=True)
+    total_received: int
+    total_unique: int
+    items: list[Opportunity]
+    verifications: list[OpportunityVerification]
