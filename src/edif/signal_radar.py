@@ -3,6 +3,11 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from edif.evidence_verification import (
+    ClaimStatus,
+    OpportunityAnalysisResponse,
+    verify_opportunity_claims,
+)
 from edif.models import (
     EvidenceStatus,
     NormalizeResponse,
@@ -63,4 +68,39 @@ def normalize_opportunities(
         total_received=len(items),
         total_unique=len(normalized),
         items=normalized,
+    )
+
+
+
+def analyze_opportunities(
+    items: list[Opportunity], freshness_days: int = 30
+) -> OpportunityAnalysisResponse:
+    """Normalize, verify and rank opportunities without making network calls."""
+    normalized = normalize_opportunities(items, freshness_days)
+    status_order = {
+        ClaimStatus.VERIFIED: 0,
+        ClaimStatus.UNVERIFIED: 1,
+        ClaimStatus.STALE: 2,
+        ClaimStatus.CONFLICTED: 3,
+    }
+    analyzed = [
+        (item, verify_opportunity_claims(item, freshness_days=freshness_days))
+        for item in normalized.items
+    ]
+    analyzed.sort(
+        key=lambda pair: (
+            status_order[pair[1].status],
+            -pair[0].confidence,
+            pair[0].title.casefold(),
+        )
+    )
+    ranked_items = [
+        item.model_copy(update={"status": verification.status.value})
+        for item, verification in analyzed
+    ]
+    return OpportunityAnalysisResponse(
+        total_received=normalized.total_received,
+        total_unique=normalized.total_unique,
+        items=ranked_items,
+        verifications=[verification for _, verification in analyzed],
     )
