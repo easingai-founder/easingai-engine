@@ -120,3 +120,85 @@ def test_analyze_endpoint_verifies_claims_and_ranks_verified_first() -> None:
     ]
     assert body["verifications"][0]["verified_claim_count"] == 3
     assert body["verifications"][1]["unverified_claim_count"] == 3
+
+
+
+def test_analyze_endpoint_ranks_unverified_before_stale_and_conflicted() -> None:
+    now = utc_now()
+    deadline = now + timedelta(days=7)
+
+    stale = Opportunity(
+        title="Stale Program",
+        deadline=deadline,
+        eligibility="Early-stage founders",
+        benefits=["USD 500 in cloud credits"],
+        evidence=[
+            Evidence(
+                source_url="https://example.org/stale",
+                excerpt=(
+                    f"Deadline {deadline.date().isoformat()}. "
+                    "Early-stage founders. USD 500 in cloud credits."
+                ),
+                retrieved_at=now - timedelta(days=45),
+            )
+        ],
+    )
+    unsupported = Opportunity(
+        title="Unsupported Program",
+        deadline=deadline,
+        eligibility="Early-stage founders",
+        benefits=["USD 500 in cloud credits"],
+        evidence=[
+            Evidence(
+                source_url="https://example.org/unsupported-2",
+                excerpt="Join the programme and meet other founders.",
+                retrieved_at=now,
+            )
+        ],
+    )
+    conflict_source = "https://example.org/conflicted"
+    conflicting_first = Opportunity(
+        title="Conflicted Program",
+        deadline=deadline,
+        evidence=[
+            Evidence(
+                source_url=conflict_source,
+                excerpt=f"Deadline {deadline.date().isoformat()}.",
+                retrieved_at=now,
+            )
+        ],
+    )
+    conflicting_second = conflicting_first.model_copy(
+        update={"deadline": deadline + timedelta(days=1)}
+    )
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/opportunities/analyze",
+            json={
+                "items": [
+                    stale.model_dump(mode="json"),
+                    conflicting_first.model_dump(mode="json"),
+                    conflicting_second.model_dump(mode="json"),
+                    unsupported.model_dump(mode="json"),
+                ]
+            },
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert [item["title"] for item in body["items"]] == [
+        "Unsupported Program",
+        "Stale Program",
+        "Conflicted Program",
+    ]
+    assert [item["status"] for item in body["items"]] == [
+        "unverified",
+        "stale",
+        "conflicted",
+    ]
+    assert [item["status"] for item in body["verifications"]] == [
+        "unverified",
+        "stale",
+        "conflicted",
+    ]
