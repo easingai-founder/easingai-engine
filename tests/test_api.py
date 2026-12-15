@@ -61,3 +61,62 @@ def test_fetch_rejects_local_hosts_and_requires_fetch_capability() -> None:
         assert local.status_code == 400
         unavailable = client.post("/v1/fetch", json={"urls": ["https://example.org/source"]})
         assert unavailable.status_code == 404
+
+
+
+def test_analyze_endpoint_verifies_claims_and_ranks_verified_first() -> None:
+    now = utc_now()
+    deadline = now + timedelta(days=7)
+    verified = Opportunity(
+        title="Verified Program",
+        deadline=deadline,
+        eligibility="Early-stage founders",
+        benefits=["USD 500 in cloud credits"],
+        confidence=0.4,
+        evidence=[
+            Evidence(
+                source_url="https://example.org/verified",
+                excerpt=(
+                    f"Deadline {deadline.date().isoformat()}. "
+                    "Early-stage founders. USD 500 in cloud credits."
+                ),
+                retrieved_at=now,
+            )
+        ],
+    )
+    unsupported = Opportunity(
+        title="Unsupported Program",
+        deadline=deadline,
+        eligibility="Early-stage founders",
+        benefits=["USD 500 in cloud credits"],
+        confidence=0.99,
+        evidence=[
+            Evidence(
+                source_url="https://example.org/unsupported",
+                excerpt="Discover our programme and join the community.",
+                retrieved_at=now,
+            )
+        ],
+    )
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/opportunities/analyze",
+            json={"items": [unsupported.model_dump(mode="json"), verified.model_dump(mode="json")]},
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total_received"] == 2
+    assert body["total_unique"] == 2
+    assert [item["title"] for item in body["items"]] == [
+        "Verified Program",
+        "Unsupported Program",
+    ]
+    assert [item["status"] for item in body["items"]] == ["verified", "unverified"]
+    assert [item["status"] for item in body["verifications"]] == [
+        "verified",
+        "unverified",
+    ]
+    assert body["verifications"][0]["verified_claim_count"] == 3
+    assert body["verifications"][1]["unverified_claim_count"] == 3
