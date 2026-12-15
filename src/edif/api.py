@@ -17,6 +17,7 @@ from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import Response
 
 from edif.budget import BudgetRejected, SpendLedger
+from edif.evidence_verification import OpportunityAnalysisResponse
 from edif.config import Settings
 from edif.models import (
     FetchRequest,
@@ -32,7 +33,7 @@ from edif.providers.empty import EmptyDemoProvider
 from edif.providers.tinyfish import TinyFishSearchProvider
 from edif.registry import ProviderNotFound, ProviderRegistry
 from edif.service import SearchService
-from edif.signal_radar import normalize_opportunities
+from edif.signal_radar import analyze_opportunities, normalize_opportunities
 
 settings = Settings.from_env()
 logging.basicConfig(level=settings.log_level, format="%(message)s")
@@ -199,6 +200,16 @@ async def fetch_sources(request: FetchRequest) -> FetchResponse:
 )
 async def normalize(request: NormalizeRequest) -> NormalizeResponse:
     return normalize_opportunities(request.items, request.freshness_days)
+
+
+@app.post(
+    "/v1/opportunities/analyze",
+    response_model=OpportunityAnalysisResponse,
+    tags=["signal-radar"],
+)
+async def analyze(request: NormalizeRequest) -> OpportunityAnalysisResponse:
+    """Normalize, verify and rank supplied opportunities using existing evidence."""
+    return analyze_opportunities(request.items, request.freshness_days)
 
 
 @app.get("/v1/usage", tags=["operations"])
