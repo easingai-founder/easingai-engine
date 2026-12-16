@@ -6,6 +6,7 @@ from datetime import timedelta
 from edif.evidence_verification import (
     ClaimStatus,
     OpportunityAnalysisResponse,
+    RankingExplanation,
     verify_opportunity_claims,
 )
 from edif.models import (
@@ -71,7 +72,6 @@ def normalize_opportunities(
     )
 
 
-
 def analyze_opportunities(
     items: list[Opportunity], freshness_days: int = 30
 ) -> OpportunityAnalysisResponse:
@@ -98,9 +98,25 @@ def analyze_opportunities(
         item.model_copy(update={"status": verification.status.value})
         for item, verification in analyzed
     ]
+    ranking_explanations = [
+        RankingExplanation(
+            opportunity_key=item.canonical_key,
+            verification_status=verification.status,
+            verification_priority=status_order[verification.status],
+            confidence=item.confidence,
+            rationale=(
+                f"Verification tier {status_order[verification.status]} "
+                f"({verification.status.value}) is the primary ranking factor; "
+                f"confidence {item.confidence:.3f} is the secondary factor; "
+                "title is the deterministic final tie-breaker."
+            ),
+        )
+        for item, verification in analyzed
+    ]
     return OpportunityAnalysisResponse(
         total_received=normalized.total_received,
         total_unique=normalized.total_unique,
         items=ranked_items,
         verifications=[verification for _, verification in analyzed],
+        ranking_explanations=ranking_explanations,
     )
