@@ -50,6 +50,17 @@ class OpportunityVerification(BaseModel):
     checked_at: datetime
 
 
+class RankingExplanation(BaseModel):
+    """Auditable factors used to order an analyzed opportunity."""
+
+    model_config = ConfigDict(frozen=True)
+    opportunity_key: str
+    verification_status: ClaimStatus
+    verification_priority: int = Field(ge=0, le=3)
+    confidence: float = Field(ge=0, le=1)
+    rationale: str
+
+
 def _normalize(value: str) -> str:
     return " ".join(re.findall(r"[a-z0-9]+", value.casefold()))
 
@@ -156,10 +167,11 @@ def verify_opportunity_claims(
 
 
 class OpportunityAnalysisResponse(BaseModel):
-    """Normalized opportunities paired with claim verification results."""
+    """Normalized opportunities paired with claim verification and ranking details."""
 
     model_config = ConfigDict(frozen=True)
     total_received: int
     total_unique: int
     items: list[Opportunity]
     verifications: list[OpportunityVerification]
+    ranking_explanations: list[RankingExplanation]
