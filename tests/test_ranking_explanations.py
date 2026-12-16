@@ -1,5 +1,3 @@
-from datetime import timedelta
-
 from edif.evidence_verification import ClaimStatus
 from edif.models import Evidence, Opportunity, utc_now
 from edif.signal_radar import analyze_opportunities
