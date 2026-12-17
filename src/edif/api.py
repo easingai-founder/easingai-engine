@@ -89,8 +89,14 @@ async def request_context(
 
     if configured_key and not is_health:
         authorization = request.headers.get("authorization", "")
-        supplied_key = authorization.removeprefix("Bearer ").strip()
-        if not hmac.compare_digest(supplied_key, configured_key):
+        scheme, separator, supplied_key = authorization.partition(" ")
+        if (
+            not separator
+            or scheme.lower() != "bearer"
+            or not supplied_key
+            or supplied_key != supplied_key.strip()
+            or not hmac.compare_digest(supplied_key, configured_key)
+        ):
             return JSONResponse(
                 status_code=401,
                 content={"detail": "Valid bearer token required", "code": "unauthorized"},
