@@ -202,3 +202,30 @@ def test_analyze_endpoint_ranks_unverified_before_stale_and_conflicted() -> None
         "stale",
         "conflicted",
     ]
+
+
+def test_bearer_auth_rejects_raw_keys_and_malformed_schemes(monkeypatch) -> None:
+    monkeypatch.setenv("EDIF_API_KEY", "test-api-key")
+    with TestClient(app) as client:
+        for authorization in (
+            "test-api-key",
+            "Basic test-api-key",
+            "Bearer",
+            "Bearer ",
+            "Bearer  test-api-key",
+        ):
+            response = client.get(
+                "/v1/providers",
+                headers={"Authorization": authorization},
+            )
+            assert response.status_code == 401, authorization
+
+
+def test_bearer_auth_scheme_is_case_insensitive(monkeypatch) -> None:
+    monkeypatch.setenv("EDIF_API_KEY", "test-api-key")
+    with TestClient(app) as client:
+        response = client.get(
+            "/v1/providers",
+            headers={"Authorization": "bearer test-api-key"},
+        )
+        assert response.status_code == 200
