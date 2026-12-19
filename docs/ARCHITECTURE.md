@@ -4,9 +4,12 @@
 
 ```text
 Client -> FastAPI -> SearchService -> ProviderRegistry -> ProviderAdapter
-                                      |                 |
-                                      v                 v
-                                  SpendLedger      Normalized evidence
+             |                        |
+             v                        v
+        SQLiteSpendLedger <--- atomic reservation
+                                      |
+                                      v
+                              Normalized evidence
                                                         |
                                                         v
                                                Signal Radar normalization
@@ -14,7 +17,7 @@ Client -> FastAPI -> SearchService -> ProviderRegistry -> ProviderAdapter
 
 ## Decisions
 
-1. **Stateless first:** no database, Redis or queue until a measurable requirement justifies persistence.
+1. **Single-host durable usage:** API search/fetch reserve usage transactionally in SQLite before provider I/O. The default database is local `data/edif_usage.sqlite3`; SQLite is not a multi-host ledger.
 2. **Adapter boundary:** all providers implement the same async search contract and publish capability/cost metadata.
 3. **Fail closed on spend:** paid providers and non-zero-cost operations are rejected by default.
 4. **Evidence first:** opportunity data requires at least one source URL; unknown deadline, eligibility and benefits remain null/empty.
@@ -24,7 +27,7 @@ Client -> FastAPI -> SearchService -> ProviderRegistry -> ProviderAdapter
 
 ## Current limitations
 
-- Spend ledger is in-memory and process-local; it is not a durable cross-worker financial ledger.
+- SQLite reservations are durable and serialized across processes on one host; multi-host deployments still require a shared PostgreSQL/Redis ledger. Reservations are conservative and count failed upstream attempts.
 - The demo adapter makes no network requests. An optional TinyFish Search/Fetch adapter is implemented and remains disabled unless explicitly enabled with a server-side API key. Only the published free Search and Fetch endpoints are used; wallet-metered Agent/Browser operations are not invoked. Exa, Gemini and AIsa adapters remain unimplemented pending auth, quota, billing and data-use verification.
 - Normalization endpoint accepts caller-supplied records; production source verification and persistent deduplication are future work.
 - Optional bearer-token authentication is supported with `EDIF_API_KEY`; production mode fails closed when the key is missing. This is a single shared service token, not user/role authorization. Add identity, roles, rotation and abuse controls before public multi-user exposure.
