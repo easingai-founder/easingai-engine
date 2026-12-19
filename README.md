@@ -7,11 +7,11 @@ EDIF (EasingAI Data Intelligence Framework) is a provider-agnostic data intellig
 - FastAPI service with liveness and readiness endpoints.
 - Provider capability contracts and a replaceable adapter interface.
 - In-memory provider registry with a safe, empty-by-default demo adapter.
-- Deny-by-default spend guard. Paid provider operations are disabled unless explicitly enabled and bounded through environment configuration.
+- Deny-by-default spend guard backed by a durable, single-host SQLite reservation ledger for API search/fetch; paid provider operations remain disabled unless explicitly enabled and bounded through environment configuration.
 - Normalized source/provenance models and deterministic deduplication/freshness helpers for Signal Radar.
 - Automated tests and GitHub Actions CI.
 
-The default demo provider makes no network requests and returns no fabricated records. An optional TinyFish Search adapter is included; it remains disabled unless both `EDIF_ENABLE_TINYFISH_SEARCH=true` and a server-side `TINYFISH_API_KEY` are configured. TinyFish Search is used only within its published free limits; no wallet-metered Agent or Browser calls are made. No database is required.
+The default demo provider makes no network requests and returns no fabricated records. Usage reservations are persisted in `data/edif_usage.sqlite3` by default; set `EDIF_USAGE_DB_PATH` to choose another local path. The database is single-host only and must not be placed on a shared network filesystem. The `/v1/usage` endpoint exposes today's UTC reservation totals. An optional TinyFish Search adapter is included; it remains disabled unless both `EDIF_ENABLE_TINYFISH_SEARCH=true` and a server-side `TINYFISH_API_KEY` are configured. TinyFish Search is used only within its published free limits; no wallet-metered Agent or Browser calls are made. No database is required.
 
 ## Quick start
 
