@@ -16,7 +16,8 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import Response
 
-from edif.budget import BudgetRejected, SpendLedger
+from edif.budget import BudgetRejected
+from edif.sqlite_budget import SQLiteSpendLedger
 from edif.evidence_verification import OpportunityAnalysisResponse
 from edif.config import Settings
 from edif.models import (
@@ -43,7 +44,7 @@ tinyfish_provider = TinyFishSearchProvider.from_env()
 if tinyfish_provider is not None:
     registry.register(tinyfish_provider)
 registry.register(EmptyDemoProvider())
-ledger = SpendLedger()
+ledger = SQLiteSpendLedger(os.getenv('EDIF_USAGE_DB_PATH', 'data/edif_usage.sqlite3'))
 search_service = SearchService(registry, settings, ledger)
 
 
@@ -175,13 +176,12 @@ async def fetch_sources(request: FetchRequest) -> FetchResponse:
 
     try:
         provider = registry.select(operation=ProviderOperation.FETCH)
-        ledger.authorize(provider.metadata, settings)
+        ledger.reserve(provider.metadata, settings)
         fetch_method = getattr(provider, "fetch", None)
         if fetch_method is None:
             raise ProviderNotFound("Selected provider does not implement fetch")
         timeout = min(provider.metadata.timeout_seconds, settings.request_timeout_seconds)
         result = await asyncio.wait_for(fetch_method(request), timeout=timeout)
-        ledger.record(provider.metadata)
         return FetchResponse(
             provider_id=result.provider_id,
             pages=result.pages,
@@ -221,9 +221,7 @@ async def analyze(request: NormalizeRequest) -> OpportunityAnalysisResponse:
 @app.get("/v1/usage", tags=["operations"])
 async def usage() -> dict[str, Any]:
     return {
-        "ledger": "in_memory_process_local",
-        "spent_today_usd": round(ledger.spent_today_usd, 8),
+        **ledger.snapshot(),
         "daily_ceiling_usd": settings.max_daily_spend_usd,
         "paid_providers_allowed": str(settings.allow_paid_providers).lower(),
-        "requests_by_provider": ledger.requests_by_provider,
     }
