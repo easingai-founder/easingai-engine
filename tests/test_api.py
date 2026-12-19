@@ -229,3 +229,27 @@ def test_bearer_auth_scheme_is_case_insensitive(monkeypatch) -> None:
             headers={"Authorization": "bearer test-api-key"},
         )
         assert response.status_code == 200
+
+
+def test_api_uses_durable_ledger_for_search_and_usage_snapshot(tmp_path, monkeypatch) -> None:
+    import edif.api as api
+    from edif.sqlite_budget import SQLiteSpendLedger
+
+    test_ledger = SQLiteSpendLedger(tmp_path / "api-usage.sqlite3")
+    monkeypatch.setattr(api, "ledger", test_ledger)
+    monkeypatch.setattr(api.search_service, "ledger", test_ledger)
+
+    with TestClient(app) as client:
+        response = client.post("/v1/search", json={"query": "fixture usage"})
+        assert response.status_code == 200
+        usage_response = client.get("/v1/usage")
+
+    assert usage_response.status_code == 200
+    usage = usage_response.json()
+    assert usage["ledger"] == "sqlite_durable_single_host"
+    assert usage["requests_by_provider"] == {"demo-empty": 1}
+    assert usage["spent_today_usd"] == 0
+    assert usage["daily_ceiling_usd"] == 0
+
+    reopened = SQLiteSpendLedger(tmp_path / "api-usage.sqlite3")
+    assert reopened.snapshot()["requests_by_provider"] == {"demo-empty": 1}
