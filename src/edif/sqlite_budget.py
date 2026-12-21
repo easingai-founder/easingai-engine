@@ -47,7 +47,7 @@ class SQLiteSpendLedger:
     def _micros(cost_usd: float) -> int:
         return int(round(cost_usd * 1_000_000))
 
-    def reserve(self, provider: ProviderMetadata, settings: Settings) -> None:
+    def reserve(self, provider: ProviderMetadata, settings: Settings) -> int:
         """Atomically validate policy and reserve estimated cost for today's UTC budget."""
         if not provider.enabled:
             raise BudgetRejected(f"Provider '{provider.provider_id}' is disabled")
@@ -74,13 +74,36 @@ class SQLiteSpendLedger:
                     f"Daily spend ceiling exceeded: {projected / 1_000_000:.6f} > "
                     f"{ceiling / 1_000_000:.6f} USD"
                 )
-            connection.execute(
+            cursor = connection.execute(
                 "INSERT INTO usage_reservations "
                 "(usage_date, provider_id, estimated_cost_micros, created_at) "
                 "VALUES (?, ?, ?, ?)",
                 (usage_date, provider.provider_id, cost, now),
             )
+            reservation_id = int(cursor.lastrowid)
             connection.commit()
+            return reservation_id
+
+    def reservation_history(self, limit: int = 50) -> list[dict[str, object]]:
+        """Return newest reservation records without exposing provider secrets."""
+        if not 1 <= limit <= 100:
+            raise ValueError("limit must be between 1 and 100")
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT id, usage_date, provider_id, estimated_cost_micros, created_at "
+                "FROM usage_reservations ORDER BY id DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [
+            {
+                "reservation_id": int(row["id"]),
+                "usage_date_utc": str(row["usage_date"]),
+                "provider_id": str(row["provider_id"]),
+                "estimated_cost_usd": int(row["estimated_cost_micros"]) / 1_000_000,
+                "created_at": str(row["created_at"]),
+            }
+            for row in rows
+        ]
 
     def snapshot(self) -> dict[str, object]:
         """Return today's UTC spend and per-provider reservation counts."""
