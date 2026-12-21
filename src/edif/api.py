@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import Response
@@ -197,6 +197,14 @@ async def fetch_sources(request: FetchRequest) -> FetchResponse:
     except Exception as exc:
         logger.exception("provider_fetch_failure")
         raise HTTPException(status_code=502, detail="Source fetch failed") from exc
+
+
+@app.get("/v1/usage/reservations", tags=["operations"])
+async def usage_reservations(
+    limit: int = Query(default=50, ge=1, le=100),
+) -> dict[str, object]:
+    """Return recent durable reservations for operational audit."""
+    return {"items": ledger.reservation_history(limit), "limit": limit}
 
 
 @app.post(
