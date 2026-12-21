@@ -278,3 +278,25 @@ def test_api_keeps_reservation_when_provider_times_out(tmp_path, monkeypatch) ->
     usage = usage_response.json()
     assert usage["requests_by_provider"] == {"demo-empty": 1}
     assert usage["spent_today_usd"] == 0
+
+
+def test_usage_reservation_history_is_ordered_and_bounded(tmp_path, monkeypatch) -> None:
+    import edif.api as api
+    from edif.sqlite_budget import SQLiteSpendLedger
+
+    test_ledger = SQLiteSpendLedger(tmp_path / "history.sqlite3")
+    monkeypatch.setattr(api, "ledger", test_ledger)
+    provider = api.registry.select("demo-empty").metadata
+    first_id = test_ledger.reserve(provider, api.settings)
+    second_id = test_ledger.reserve(provider, api.settings)
+
+    with TestClient(app) as client:
+        response = client.get("/v1/usage/reservations?limit=2")
+        invalid = client.get("/v1/usage/reservations?limit=101")
+
+    assert response.status_code == 200
+    items = response.json()["items"]
+    assert [item["reservation_id"] for item in items] == [second_id, first_id]
+    assert all(item["provider_id"] == "demo-empty" for item in items)
+    assert all(item["estimated_cost_usd"] == 0 for item in items)
+    assert invalid.status_code == 422
