@@ -300,3 +300,26 @@ def test_usage_reservation_history_is_ordered_and_bounded(tmp_path, monkeypatch)
     assert all(item["provider_id"] == "demo-empty" for item in items)
     assert all(item["estimated_cost_usd"] == 0 for item in items)
     assert invalid.status_code == 422
+
+def test_usage_reservation_history_correlates_request_id(tmp_path, monkeypatch) -> None:
+    import edif.api as api
+    from edif.sqlite_budget import SQLiteSpendLedger
+
+    test_ledger = SQLiteSpendLedger(tmp_path / "correlation.sqlite3")
+    monkeypatch.setattr(api, "ledger", test_ledger)
+    monkeypatch.setattr(api.search_service, "ledger", test_ledger)
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/search",
+            json={"query": "correlation fixture"},
+            headers={"X-Request-ID": "fixture-request-123"},
+        )
+        history = client.get("/v1/usage/reservations")
+
+    assert response.status_code == 200
+    assert response.headers["x-request-id"] == "fixture-request-123"
+    assert history.status_code == 200
+    item = history.json()["items"][0]
+    assert item["request_id"] == "fixture-request-123"
+    assert item["provider_id"] == "demo-empty"
