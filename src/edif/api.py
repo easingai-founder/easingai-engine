@@ -104,6 +104,7 @@ async def request_context(
                 headers={"x-request-id": request_id},
             )
 
+    request.state.request_id = request_id
     response = await call_next(request)
     response.headers["x-request-id"] = request_id
     return response
@@ -148,7 +149,7 @@ async def list_providers() -> list[ProviderMetadata]:
 @app.post("/v1/search", response_model=SearchResponse, tags=["search"])
 async def search(request: SearchRequest) -> SearchResponse:
     try:
-        return await search_service.search(request)
+        return await search_service.search(request, request_id=getattr(request.state, "request_id", None))
     except (BudgetRejected, ProviderNotFound):
         raise
     except TimeoutError as exc:
@@ -176,7 +177,7 @@ async def fetch_sources(request: FetchRequest) -> FetchResponse:
 
     try:
         provider = registry.select(operation=ProviderOperation.FETCH)
-        ledger.reserve(provider.metadata, settings)
+        ledger.reserve(provider.metadata, settings, request_id=getattr(request.state, "request_id", None))
         fetch_method = getattr(provider, "fetch", None)
         if fetch_method is None:
             raise ProviderNotFound("Selected provider does not implement fetch")
