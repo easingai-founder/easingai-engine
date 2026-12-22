@@ -13,11 +13,13 @@ class SearchService:
         self.settings = settings
         self.ledger = ledger
 
-    async def search(self, request: SearchRequest) -> SearchResponse:
+    async def search(
+        self, request: SearchRequest, request_id: str | None = None
+    ) -> SearchResponse:
         provider = self.registry.select(request.provider_id)
         metadata = provider.metadata
         # Reserve before network I/O; failed/interrupted calls remain conservatively accounted.
-        self.ledger.reserve(metadata, self.settings)
+        self.ledger.reserve(metadata, self.settings, request_id=request_id)
         timeout = min(metadata.timeout_seconds, self.settings.request_timeout_seconds)
         started = time.perf_counter()
         result = await asyncio.wait_for(provider.search(request), timeout=timeout)
