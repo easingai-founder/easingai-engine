@@ -29,11 +29,15 @@ class SQLiteSpendLedger:
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     usage_date TEXT NOT NULL,
                     provider_id TEXT NOT NULL,
+                    request_id TEXT,
                     estimated_cost_micros INTEGER NOT NULL CHECK (estimated_cost_micros >= 0),
                     created_at TEXT NOT NULL
                 )
                 """
             )
+            columns = {row["name"] for row in connection.execute("PRAGMA table_info(usage_reservations)")}
+            if "request_id" not in columns:
+                connection.execute("ALTER TABLE usage_reservations ADD COLUMN request_id TEXT")
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS idx_usage_date ON usage_reservations(usage_date)"
             )
@@ -47,7 +51,9 @@ class SQLiteSpendLedger:
     def _micros(cost_usd: float) -> int:
         return int(round(cost_usd * 1_000_000))
 
-    def reserve(self, provider: ProviderMetadata, settings: Settings) -> int:
+    def reserve(
+        self, provider: ProviderMetadata, settings: Settings, request_id: str | None = None
+    ) -> int:
         """Atomically validate policy and reserve estimated cost for today's UTC budget."""
         if not provider.enabled:
             raise BudgetRejected(f"Provider '{provider.provider_id}' is disabled")
@@ -76,9 +82,9 @@ class SQLiteSpendLedger:
                 )
             cursor = connection.execute(
                 "INSERT INTO usage_reservations "
-                "(usage_date, provider_id, estimated_cost_micros, created_at) "
-                "VALUES (?, ?, ?, ?)",
-                (usage_date, provider.provider_id, cost, now),
+                "(usage_date, provider_id, request_id, estimated_cost_micros, created_at) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (usage_date, provider.provider_id, request_id, cost, now),
             )
             reservation_id = int(cursor.lastrowid)
             connection.commit()
@@ -90,7 +96,7 @@ class SQLiteSpendLedger:
             raise ValueError("limit must be between 1 and 100")
         with self._connect() as connection:
             rows = connection.execute(
-                "SELECT id, usage_date, provider_id, estimated_cost_micros, created_at "
+                "SELECT id, usage_date, provider_id, request_id, estimated_cost_micros, created_at "
                 "FROM usage_reservations ORDER BY id DESC LIMIT ?",
                 (limit,),
             ).fetchall()
@@ -99,6 +105,7 @@ class SQLiteSpendLedger:
                 "reservation_id": int(row["id"]),
                 "usage_date_utc": str(row["usage_date"]),
                 "provider_id": str(row["provider_id"]),
+                "request_id": str(row["request_id"]) if row["request_id"] is not None else None,
                 "estimated_cost_usd": int(row["estimated_cost_micros"]) / 1_000_000,
                 "created_at": str(row["created_at"]),
             }
