@@ -88,7 +88,10 @@ class SQLiteSpendLedger:
                 "VALUES (?, ?, ?, ?, ?)",
                 (usage_date, provider.provider_id, request_id, cost, now),
             )
-            reservation_id = int(cursor.lastrowid)
+            reservation_id = cursor.lastrowid
+            if reservation_id is None:
+                connection.rollback()
+                raise RuntimeError("SQLite did not return a reservation ID")
             connection.commit()
             return reservation_id
 
