@@ -323,3 +323,19 @@ def test_usage_reservation_history_correlates_request_id(tmp_path, monkeypatch) 
     item = history.json()["items"][0]
     assert item["request_id"] == "fixture-request-123"
     assert item["provider_id"] == "demo-empty"
+
+
+
+def test_invalid_request_id_is_replaced_with_safe_generated_id() -> None:
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/search",
+            json={"query": "invalid correlation fixture"},
+            headers={"X-Request-ID": "bad\nforged-log-entry"},
+        )
+
+    assert response.status_code == 200
+    request_id = response.headers["x-request-id"]
+    assert request_id != "bad\nforged-log-entry"
+    assert len(request_id) == 36
+    assert all(character in "0123456789abcdef-" for character in request_id)
