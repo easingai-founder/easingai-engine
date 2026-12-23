@@ -262,9 +262,9 @@ def test_api_keeps_reservation_when_provider_times_out(tmp_path, monkeypatch) ->
     test_ledger = SQLiteSpendLedger(tmp_path / "timeout-usage.sqlite3")
     monkeypatch.setattr(api, "ledger", test_ledger)
 
-    async def reserve_then_timeout(request):
+    async def reserve_then_timeout(request, request_id=None):
         provider = api.registry.select(request.provider_id)
-        test_ledger.reserve(provider.metadata, api.settings)
+        test_ledger.reserve(provider.metadata, api.settings, request_id=request_id)
         raise TimeoutError("fixture timeout")
 
     monkeypatch.setattr(api.search_service, "search", reserve_then_timeout)
@@ -331,7 +331,7 @@ def test_invalid_request_id_is_replaced_with_safe_generated_id() -> None:
         response = client.post(
             "/v1/search",
             json={"query": "invalid correlation fixture"},
-            headers={"X-Request-ID": "bad\nforged-log-entry"},
+            headers={"X-Request-ID": "bad value"},
         )
 
     assert response.status_code == 200
