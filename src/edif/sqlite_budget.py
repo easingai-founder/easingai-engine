@@ -73,7 +73,7 @@ class SQLiteSpendLedger:
                 "FROM usage_reservations WHERE usage_date = ?",
                 (usage_date,),
             ).fetchone()
-            projected = int(row["spent"]) + cost
+            projected = int(row["spent"] or 0) + cost
             if projected > ceiling:
                 connection.rollback()
                 raise BudgetRejected(
