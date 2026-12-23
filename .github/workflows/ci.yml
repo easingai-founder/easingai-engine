@@ -67,7 +67,7 @@ jobs:
           fi
 
   quality:
-    name: Ruff, mypy and pytest
+    name: quality
     needs: change-scope
     if: needs.change-scope.outputs.run_quality == 'true'
     runs-on: ubuntu-latest
