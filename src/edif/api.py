@@ -6,6 +6,7 @@ import hmac
 import ipaddress
 import logging
 import os
+import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -74,7 +75,12 @@ app = FastAPI(
 async def request_context(
     request: Request, call_next: RequestResponseEndpoint
 ) -> Response:
-    request_id = request.headers.get("x-request-id", str(uuid4()))
+    candidate_request_id = request.headers.get("x-request-id", "")
+    request_id = (
+        candidate_request_id
+        if re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", candidate_request_id)
+        else str(uuid4())
+    )
     is_health = request.url.path in {"/health/live", "/health/ready"}
     configured_key = os.getenv("EDIF_API_KEY", "").strip()
 
@@ -147,22 +153,24 @@ async def list_providers() -> list[ProviderMetadata]:
 
 
 @app.post("/v1/search", response_model=SearchResponse, tags=["search"])
-async def search(request: SearchRequest) -> SearchResponse:
+async def search(payload: SearchRequest, http_request: Request) -> SearchResponse:
+    request_id = http_request.state.request_id
     try:
-        return await search_service.search(request, request_id=getattr(request.state, "request_id", None))
+        return await search_service.search(payload, request_id=request_id)
     except (BudgetRejected, ProviderNotFound):
         raise
     except TimeoutError as exc:
-        logger.warning("provider_timeout provider=%s", request.provider_id or "auto")
+        logger.warning("provider_timeout request_id=%s provider=%s", request_id, payload.provider_id or "auto")
         raise HTTPException(status_code=504, detail="Provider request timed out") from exc
     except Exception as exc:
-        logger.exception("provider_failure provider=%s", request.provider_id or "auto")
+        logger.exception("provider_failure request_id=%s provider=%s", request_id, payload.provider_id or "auto")
         raise HTTPException(status_code=502, detail="Provider operation failed") from exc
 
 
 @app.post("/v1/fetch", response_model=FetchResponse, tags=["sources"])
-async def fetch_sources(request: FetchRequest) -> FetchResponse:
-    for url in request.urls:
+async def fetch_sources(payload: FetchRequest, http_request: Request) -> FetchResponse:
+    request_id = http_request.state.request_id
+    for url in payload.urls:
         host = (url.host or "").lower().rstrip(".")
         if not host:
             raise HTTPException(status_code=400, detail="A valid hostname is required")
@@ -177,12 +185,12 @@ async def fetch_sources(request: FetchRequest) -> FetchResponse:
 
     try:
         provider = registry.select(operation=ProviderOperation.FETCH)
-        ledger.reserve(provider.metadata, settings, request_id=getattr(request.state, "request_id", None))
+        ledger.reserve(provider.metadata, settings, request_id=request_id)
         fetch_method = getattr(provider, "fetch", None)
         if fetch_method is None:
             raise ProviderNotFound("Selected provider does not implement fetch")
         timeout = min(provider.metadata.timeout_seconds, settings.request_timeout_seconds)
-        result = await asyncio.wait_for(fetch_method(request), timeout=timeout)
+        result = await asyncio.wait_for(fetch_method(payload), timeout=timeout)
         return FetchResponse(
             provider_id=result.provider_id,
             pages=result.pages,
@@ -193,10 +201,10 @@ async def fetch_sources(request: FetchRequest) -> FetchResponse:
     except (BudgetRejected, ProviderNotFound):
         raise
     except TimeoutError as exc:
-        logger.warning("provider_fetch_timeout")
+        logger.warning("provider_fetch_timeout request_id=%s", request_id)
         raise HTTPException(status_code=504, detail="Source fetch timed out") from exc
     except Exception as exc:
-        logger.exception("provider_fetch_failure")
+        logger.exception("provider_fetch_failure request_id=%s", request_id)
         raise HTTPException(status_code=502, detail="Source fetch failed") from exc
 
 
