@@ -22,7 +22,8 @@ def provider(cost: float = 0.01) -> ProviderMetadata:
 def test_sqlite_ledger_persists_reservations_and_usage(tmp_path) -> None:
     path = tmp_path / "usage.sqlite3"
     first = SQLiteSpendLedger(path)
-    first.reserve(provider(0), Settings())
+    reservation_id = first.reserve(provider(0), Settings())
+    assert reservation_id > 0
     second = SQLiteSpendLedger(path)
     snapshot = second.snapshot()
     assert snapshot["ledger"] == "sqlite_durable_single_host"
