@@ -168,3 +168,10 @@ Spend policy: hard USD $0. No paid provider calls, browser-agent runs, deep rese
 - Spend: $0. No provider calls, paid usage or top-ups.
 - Process correction: Pause feature work until this commit's full CI is green. Do not treat an earlier commit's successful run as validation for this head. PR #8 remains open/draft/unmerged.
 - Next action: Inspect the push-triggered workflow run for this exact SHA and fix any remaining quality/test failures before resuming feature work.
+
+## 2026-12-23 — Follow-up CI aggregate typing fix
+
+- Completed: Fixed the remaining mypy error in `SQLiteSpendLedger.snapshot()`. SQLite `SUM(...)` is nullable in its declared row type; snapshot aggregation now narrows each provider aggregate with an explicit integer type check before adding it. The earlier fix covered `reserve()`; this second call site was the reason mypy still failed.
+- Evidence: [Snapshot typing fix](https://github.com/easingai-founder/easingai-engine/commit/8e20ed02e04a97046fb8eb21a5d8ddd8feca7f3b). Ruff passed on the preceding run; mypy failed at the snapshot aggregate and pytest was skipped. A new full CI run is required on this commit before declaring the gate green.
+- Spend: $0. No provider calls, paid usage or top-ups.
+- Process: PR #8 remains open/draft/unmerged. Keep feature work paused until Ruff, mypy and pytest all pass on the latest branch head.
