@@ -10,7 +10,9 @@ class BudgetRejected(RuntimeError):
 
 class UsageLedger(Protocol):
     """Reservation-first contract shared by in-memory and durable ledgers."""
-    def reserve(self, provider: ProviderMetadata, settings: Settings) -> None: ...
+    def reserve(
+        self, provider: ProviderMetadata, settings: Settings, request_id: str | None = None
+    ) -> int: ...
     def snapshot(self) -> dict[str, object]: ...
 
 @dataclass(slots=True)
@@ -34,9 +36,12 @@ class SpendLedger:
         self.spent_today_usd += provider.estimated_cost_usd
         self.requests_by_provider[provider.provider_id] = self.requests_by_provider.get(provider.provider_id, 0) + 1
 
-    def reserve(self, provider: ProviderMetadata, settings: Settings) -> None:
+    def reserve(
+        self, provider: ProviderMetadata, settings: Settings, request_id: str | None = None
+    ) -> int:
         self.authorize(provider, settings)
         self.record(provider)
+        return sum(self.requests_by_provider.values())
 
     def snapshot(self) -> dict[str, object]:
         return {"ledger": "in_memory_process_local", "spent_today_usd": round(self.spent_today_usd, 8), "requests_by_provider": dict(self.requests_by_provider)}
