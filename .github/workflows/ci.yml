@@ -1,16 +1,75 @@
 name: EDIF CI
 
 on:
+  # Validate pull requests once; branch pushes are covered by pull_request.
+  # Keep a post-merge check on main and allow deliberate manual runs.
   push:
-    branches: [main, "roadmap/**", "feat/**"]
+    branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# New commits supersede older runs for the same PR/branch.
+concurrency:
+  group: edif-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  change-scope:
+    name: Detect code changes
+    runs-on: ubuntu-latest
+    outputs:
+      run_quality: ${{ steps.scope.outputs.run_quality }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Decide whether quality checks are needed
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          # Manual runs and unknown/initial push ranges always run full checks.
+          if [[ "$EVENT_NAME" == "workflow_dispatch" || -z "$BEFORE_SHA" || "$BEFORE_SHA" =~ ^0+$ ]]; then
+            echo "run_quality=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            base="$BASE_SHA"
+          else
+            base="$BEFORE_SHA"
+          fi
+
+          changed_files="$(git diff --name-only "$base" "$HEAD_SHA")"
+          if [[ -z "$changed_files" ]]; then
+            echo "run_quality=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          run_quality=false
+          while IFS= read -r file; do
+            case "$file" in
+              docs/*|*.md) ;;
+              *) run_quality=true; break ;;
+            esac
+          done <<< "$changed_files"
+
+          echo "run_quality=$run_quality" >> "$GITHUB_OUTPUT"
+          if [[ "$run_quality" == "false" ]]; then
+            echo "Documentation-only change; skipping Python quality checks."
+          fi
+
   quality:
+    name: Ruff, mypy and pytest
+    needs: change-scope
+    if: needs.change-scope.outputs.run_quality == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
