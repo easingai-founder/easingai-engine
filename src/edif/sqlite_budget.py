@@ -123,7 +123,11 @@ class SQLiteSpendLedger:
                 "FROM usage_reservations WHERE usage_date = ? GROUP BY provider_id",
                 (usage_date,),
             ).fetchall()
-        spent = sum(int(row["spent"]) for row in rows)
+        spent = 0
+        for row in rows:
+            provider_spent = row["spent"]
+            if isinstance(provider_spent, int):
+                spent += provider_spent
         return {
             "ledger": "sqlite_durable_single_host",
             "usage_date_utc": usage_date,
