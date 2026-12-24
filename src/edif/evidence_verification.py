@@ -65,6 +65,11 @@ def _normalize(value: str) -> str:
     return " ".join(re.findall(r"[a-z0-9]+", value.casefold()))
 
 
+def _contains_normalized_phrase(phrase: str, excerpt: str) -> bool:
+    """Match complete normalized tokens, not arbitrary substrings."""
+    return bool(phrase) and f" {phrase} " in f" {excerpt} "
+
+
 def _claim_values(opportunity: Opportunity) -> list[tuple[ClaimType, str]]:
     values: list[tuple[ClaimType, str]] = []
     if opportunity.deadline is not None:
@@ -107,7 +112,8 @@ def verify_opportunity_claims(
         for evidence in opportunity.evidence:
             excerpt = _normalize(evidence.excerpt or "")
             if not excerpt or not any(
-                candidate and candidate in excerpt for candidate in matching_dates
+                _contains_normalized_phrase(candidate, excerpt)
+                for candidate in matching_dates
             ):
                 continue
             retrieved_at = evidence.retrieved_at

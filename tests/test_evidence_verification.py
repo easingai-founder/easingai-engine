@@ -76,3 +76,25 @@ def test_empty_claim_set_is_not_implicitly_verified() -> None:
     result = verify_opportunity_claims(item, now=NOW)
     assert result.status is ClaimStatus.UNVERIFIED
     assert result.claims == []
+
+
+
+def test_short_claim_does_not_match_inside_an_unrelated_word() -> None:
+    item = opportunity(excerpt="The programme said it supports founders.")
+    item = item.model_copy(update={"eligibility": "AI", "deadline": None, "benefits": []})
+
+    result = verify_opportunity_claims(item, now=NOW)
+
+    assert result.status is ClaimStatus.UNVERIFIED
+    assert result.claims[0].status is ClaimStatus.UNVERIFIED
+    assert result.claims[0].supporting_source_urls == []
+
+
+def test_short_claim_matches_as_a_complete_token() -> None:
+    item = opportunity(excerpt="AI founders can apply.")
+    item = item.model_copy(update={"eligibility": "AI", "deadline": None, "benefits": []})
+
+    result = verify_opportunity_claims(item, now=NOW)
+
+    assert result.status is ClaimStatus.VERIFIED
+    assert result.claims[0].status is ClaimStatus.VERIFIED

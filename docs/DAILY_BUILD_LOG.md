@@ -175,3 +175,15 @@ Spend policy: hard USD $0. No paid provider calls, browser-agent runs, deep rese
 - Evidence: [Snapshot typing fix](https://github.com/easingai-founder/easingai-engine/commit/8e20ed02e04a97046fb8eb21a5d8ddd8feca7f3b). Ruff passed on the preceding run; mypy failed at the snapshot aggregate and pytest was skipped. A new full CI run is required on this commit before declaring the gate green.
 - Spend: $0. No provider calls, paid usage or top-ups.
 - Process: PR #8 remains open/draft/unmerged. Keep feature work paused until Ruff, mypy and pytest all pass on the latest branch head.
+
+
+## 2026-12-24 — Evidence claim token-boundary hardening
+
+- Inspected latest branch head `eb1914bd17dcc76ed2daec8da16537c3b5720a9a`, the EDIF source/test tree, open roadmap issues #1–#7 and PR #8. Issue #5 already had deterministic freshness/conflict verification, but claim matching used substring containment after normalization. This could incorrectly verify a short claim such as `AI` inside an unrelated word such as `said`.
+- Implementation: Added complete-token normalized phrase matching in `src/edif/evidence_verification.py`; claim evidence now matches token sequences rather than arbitrary substrings. Deadline normalization remains supported.
+- Tests: Added fixture-based regressions proving that `AI` does not match inside `said`, while the standalone `AI` token still verifies.
+- Commit: pending creation in this run. CI evidence: pending GitHub Actions run for the resulting commit; do not treat earlier runs as validation for this change. No local checkout is available in this execution environment, so local Ruff/mypy/pytest were not run.
+- Spend: $0. No provider calls, top-ups or billable actions. Read-only TinyFish wallet snapshot at 2026-12-24 03:05:05 UTC: $10.816 USD; auto-reload unconfigured; no pending top-up. AIsa balance/usage could not be checked because no authenticated AIsa account tool/session is available. TinyFish official pricing rechecked 2026-12-24: Hobby Search 500 requests/hour and Fetch 1,000 URLs/day remain free; Builder Search is $0.005/query and Fetch $0.001/URL, and Agent/Browser/Monitor/Research/Set remain metered. Keep paid usage disabled. [TinyFish pricing](https://www.tinyfish.ai/pricing).
+- Blockers: Opportunity Command Center source/schema is not present in this repository; do not attempt the integration until its source is connected. SQLite usage ledger remains single-host only.
+- PR #8 remains open, draft and unmerged. Roadmap issues remain open; no acceptance state was changed.
+- Next action: Verify the full Ruff, mypy and pytest workflow on this commit, then select the next scoped issue #5 verification improvement.
