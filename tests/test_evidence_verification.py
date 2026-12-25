@@ -98,3 +98,16 @@ def test_short_claim_matches_as_a_complete_token() -> None:
 
     assert result.status is ClaimStatus.VERIFIED
     assert result.claims[0].status is ClaimStatus.VERIFIED
+
+
+def test_future_dated_matching_excerpt_is_not_verified() -> None:
+    future = NOW + timedelta(seconds=1)
+    item = opportunity(excerpt="AI founders can apply.", retrieved_at=future)
+    item = item.model_copy(update={"eligibility": "AI", "deadline": None, "benefits": []})
+
+    result = verify_opportunity_claims(item, now=NOW)
+
+    assert result.status is ClaimStatus.UNVERIFIED
+    assert result.unverified_claim_count == 1
+    assert result.claims[0].supporting_source_urls == []
+    assert "later than the verification time" in result.claims[0].reason
