@@ -108,6 +108,7 @@ def verify_opportunity_claims(
         if claim_type is ClaimType.DEADLINE:
             matching_dates.add(_normalize(claim.replace("-", " ")))
         stale_match = False
+        future_match = False
 
         for evidence in opportunity.evidence:
             excerpt = _normalize(evidence.excerpt or "")
@@ -119,6 +120,9 @@ def verify_opportunity_claims(
             retrieved_at = evidence.retrieved_at
             if retrieved_at.tzinfo is None:
                 retrieved_at = retrieved_at.replace(tzinfo=UTC)
+            if retrieved_at > checked_at:
+                future_match = True
+                continue
             if retrieved_at < stale_before:
                 stale_match = True
                 continue
@@ -127,6 +131,9 @@ def verify_opportunity_claims(
         if matching_urls:
             status = ClaimStatus.VERIFIED
             reason = "Exact normalized claim phrase found in fresh source excerpt."
+        elif future_match:
+            status = ClaimStatus.UNVERIFIED
+            reason = "Matching excerpt has a retrieval timestamp later than the verification time."
         elif stale_match:
             status = ClaimStatus.STALE
             reason = "Matching excerpt exists, but its retrieval timestamp is outside the freshness window."
