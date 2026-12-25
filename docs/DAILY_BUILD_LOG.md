@@ -187,3 +187,16 @@ Spend policy: hard USD $0. No paid provider calls, browser-agent runs, deep rese
 - Blockers: Opportunity Command Center source/schema is not present in this repository; do not attempt the integration until its source is connected. SQLite usage ledger remains single-host only.
 - PR #8 remains open, draft and unmerged. Roadmap issues remain open; no acceptance state was changed.
 - Next action: Verify the full Ruff, mypy and pytest workflow on this commit, then select the next scoped issue #5 verification improvement.
+
+
+## 2026-12-25 — Reject future-dated evidence during claim verification
+
+- Completed: Extended deterministic claim verification so an excerpt whose `retrieved_at` timestamp is later than the verifier's `checked_at` cannot verify a claim. Such evidence is reported as `unverified` with an explicit reason; no supporting source URL is attached. Existing stale and fresh evidence handling is unchanged.
+- Tests: Added a fixture regression with a matching claim and a retrieval timestamp one second in the future. It asserts fail-closed status, count, empty supporting URLs and the explanatory reason. Existing token-boundary and freshness fixtures remain in place.
+- Changed: `src/edif/evidence_verification.py`, `tests/test_evidence_verification.py`, and this build log.
+- Commits: [implementation](https://github.com/easingai-founder/easingai-engine/commit/3228e883bbb82718455363e7a4f69bd00e386f2f); [fixture test](https://github.com/easingai-founder/easingai-engine/commit/33e0be2dbdf0492e4d0adc2c7d9dc92a468554a6).
+- CI: [Run 51713304275](https://github.com/easingai-founder/easingai-engine/actions/runs/51713304275) was observed queued on the implementation commit during this run. A full quality result for the final test-bearing head is not yet confirmed; check the PR-triggered run after this log update. No local checkout was available, so Ruff/mypy/pytest were not run locally.
+- Spend: $0. No provider calls, top-ups or paid actions. Authenticated TinyFish wallet snapshot at 2026-12-25 02:58:11 UTC: $10.816 USD; auto-reload unconfigured; no pending top-up. Balance is not spend authorization. AIsa remains unverified because no authenticated AIsa read-only tool/session is connected.
+- Provider docs checked 2026-12-25: TinyFish Hobby TinySearch is free up to 500 searches/hour (30/min) and Hobby TinyFetch is free up to 1,000 URLs/day (150/min). Builder Search/Fetch cost $0.005/query and $0.001/URL; TinyAgent $0.016/step, Browser $0.002/minute, Monitor $0.005/check, Research $2–$3/report and TinySet $0.10/row. Keep paid products and Builder mode unused under the hard-$0 policy. Sources: [pricing](https://www.tinyfish.ai/pricing), [limits](https://docs.tinyfish.ai/account-billing/limits), [wallet](https://docs.tinyfish.ai/account-billing/wallet).
+- Blockers: Opportunity Command Center integration still requires the Lovable source/schema; multi-host deployment still requires a shared transactional usage store. AIsa balance/usage requires an authenticated read-only account connection.
+- PR #8 remains open, draft and unmerged; no issues were closed. Next action: confirm Ruff, mypy and pytest on the final test-bearing branch head, then continue EDIF-005 source-trust/freshness policy work.
