@@ -111,3 +111,14 @@ def test_future_dated_matching_excerpt_is_not_verified() -> None:
     assert result.unverified_claim_count == 1
     assert result.claims[0].supporting_source_urls == []
     assert "later than the verification time" in result.claims[0].reason
+
+def test_negative_freshness_window_is_rejected() -> None:
+    item = opportunity(excerpt="AI founders can apply.")
+    item = item.model_copy(update={"eligibility": "AI", "deadline": None, "benefits": []})
+
+    try:
+        verify_opportunity_claims(item, now=NOW, freshness_days=-1)
+    except ValueError as exc:
+        assert str(exc) == "freshness_days must be greater than or equal to zero"
+    else:
+        raise AssertionError("negative freshness window must be rejected")
