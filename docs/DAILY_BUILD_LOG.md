@@ -200,3 +200,14 @@ Spend policy: hard USD $0. No paid provider calls, browser-agent runs, deep rese
 - Provider docs checked 2026-12-25: TinyFish Hobby TinySearch is free up to 500 searches/hour (30/min) and Hobby TinyFetch is free up to 1,000 URLs/day (150/min). Builder Search/Fetch cost $0.005/query and $0.001/URL; TinyAgent $0.016/step, Browser $0.002/minute, Monitor $0.005/check, Research $2–$3/report and TinySet $0.10/row. Keep paid products and Builder mode unused under the hard-$0 policy. Sources: [pricing](https://www.tinyfish.ai/pricing), [limits](https://docs.tinyfish.ai/account-billing/limits), [wallet](https://docs.tinyfish.ai/account-billing/wallet).
 - Blockers: Opportunity Command Center integration still requires the Lovable source/schema; multi-host deployment still requires a shared transactional usage store. AIsa balance/usage requires an authenticated read-only account connection.
 - PR #8 remains open, draft and unmerged; no issues were closed. Next action: confirm Ruff, mypy and pytest on the final test-bearing branch head, then continue EDIF-005 source-trust/freshness policy work.
+
+## 2026-12-26 — Validate evidence freshness configuration
+
+- Completed: Added an explicit fail-fast guard in `verify_opportunity_claims()` so negative `freshness_days` values raise a clear `ValueError` instead of silently creating a future cutoff that could classify evidence incorrectly.
+- Tests: Added a deterministic fixture test asserting the negative window is rejected with the documented message.
+- Changed: `src/edif/evidence_verification.py`, `tests/test_evidence_verification.py`, and this log.
+- Commits: [implementation](https://github.com/easingai-founder/easingai-engine/commit/6bca6c00294898200abc46bfd66fce6612cfab65); [regression test](https://github.com/easingai-founder/easingai-engine/commit/8f5d3e93e4d6246e6c2d21c812d635ff1d0d574a).
+- Validation: Prior head `912cea2` passed the full GitHub Actions quality job (Ruff, mypy, pytest) in [run 51713339026](https://github.com/easingai-founder/easingai-engine/actions/runs/51713339026). This new change is not yet validated; inspect the workflow for the final log-bearing commit. No local checkout was available, so local checks were not run.
+- Spend: $0. No provider calls, top-ups or billable actions.
+- Blockers: Opportunity Command Center source/schema is still unavailable; AIsa balance/usage has no authenticated read-only connection. SQLite remains single-host only. PR #8 remains open/draft/unmerged; no issues were closed.
+- Next action: Verify Ruff, mypy and pytest on this final branch head; then continue EDIF-005 with explicit expiry-state tests.
