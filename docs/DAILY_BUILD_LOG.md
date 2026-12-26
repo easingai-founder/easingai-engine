@@ -211,3 +211,16 @@ Spend policy: hard USD $0. No paid provider calls, browser-agent runs, deep rese
 - Spend: $0. No provider calls, top-ups or billable actions.
 - Blockers: Opportunity Command Center source/schema is still unavailable; AIsa balance/usage has no authenticated read-only connection. SQLite remains single-host only. PR #8 remains open/draft/unmerged; no issues were closed.
 - Next action: Verify Ruff, mypy and pytest on this final branch head; then continue EDIF-005 with explicit expiry-state tests.
+
+
+## 2026-12-26 — Explicit opportunity lifecycle and expiry ranking
+
+- Completed: Added a distinct OpportunityLifecycleStatus contract (unknown, open, closing_soon, expired) without overloading evidence-verification status. Signal Radar classifies deadlines deterministically in UTC; date-only deadlines remain valid through their UTC calendar day. Deadlines through seven days are closing_soon; deadlines beyond that are open; missing deadlines remain unknown; prior-day deadlines are expired.
+- Ranking: Lifecycle is now the primary explainable ranking factor, followed by claim-verification status, confidence and title tie-break. Closing-soon opportunities rank first, expired opportunities last. Analysis accepts an injected now for deterministic fixture tests.
+- Changed: src/edif/models.py, src/edif/evidence_verification.py, src/edif/signal_radar.py, tests/test_ranking_explanations.py, and this log.
+- Commits: [lifecycle model](https://github.com/easingai-founder/easingai-engine/commit/2c03ec107c778752fba8e8bdc0ff0e2973da5d1c); [ranking explanation contract](https://github.com/easingai-founder/easingai-engine/commit/5e98c861d49a8b0f58e58765f6b5f9face0cea67); [classification and ranking](https://github.com/easingai-founder/easingai-engine/commit/fd9d3012a298ed9bd5ea8009e3f9ff5540b6ef93); [fixture tests](https://github.com/easingai-founder/easingai-engine/commit/86987a57eb80aaec9bdd7b7c888851ceb9ddb577).
+- Tests added: UTC deadline boundary coverage (unknown, previous day, same day, seven-day threshold and eight-day threshold); ranking-order coverage proving expired records cannot outrank active records even with higher confidence.
+- Validation: No local checkout is available in this execution environment; local Ruff/mypy/pytest were not run. GitHub Actions must complete on the final log-bearing branch head before this change is called validated.
+- Spend: $0. No provider requests, paid actions, top-ups or deployments.
+- Blockers: Opportunity Command Center integration still requires its Lovable source/schema. AIsa balance/usage requires authenticated read-only access. Shared multi-host usage limits require a shared transactional store; current SQLite ledger remains single-host. PR #8 remains open/draft/unmerged; no issues closed.
+- Next action: Verify the final CI run, then implement explicit source trust-tier policy and test its effect on evidence confidence and human-review routing.
