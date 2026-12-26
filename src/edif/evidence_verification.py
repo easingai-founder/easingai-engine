@@ -95,6 +95,9 @@ def verify_opportunity_claims(
     claims are checked against both ISO date and common YYYY-MM-DD text forms.
     Conflicting claims already identified by Signal Radar remain conflicted.
     """
+    if freshness_days < 0:
+        raise ValueError("freshness_days must be greater than or equal to zero")
+
     checked_at = now or datetime.now(UTC)
     if checked_at.tzinfo is None:
         checked_at = checked_at.replace(tzinfo=UTC)
