@@ -224,3 +224,13 @@ Spend policy: hard USD $0. No paid provider calls, browser-agent runs, deep rese
 - Spend: $0. No provider requests, paid actions, top-ups or deployments.
 - Blockers: Opportunity Command Center integration still requires its Lovable source/schema. AIsa balance/usage requires authenticated read-only access. Shared multi-host usage limits require a shared transactional store; current SQLite ledger remains single-host. PR #8 remains open/draft/unmerged; no issues closed.
 - Next action: Verify the final CI run, then implement explicit source trust-tier policy and test its effect on evidence confidence and human-review routing.
+
+
+## 2026-12-26 — Lifecycle CI regression repair
+
+- CI evidence: Initial lifecycle implementation run [51892612163](https://github.com/easingai-founder/easingai-engine/actions/runs/51892612163) passed change detection, Ruff and mypy; pytest reported 40 passed and one failed. The only failure was a case-sensitive assertion in the new test (the implementation rationale correctly began with capitalized Lifecycle). The run also exposed Pydantic serializer warnings caused by passing a string into the EvidenceStatus field via model_copy.
+- Repair: Made the rationale assertion case-insensitive and converted verification status back to the EvidenceStatus enum before copying ranked Opportunity models. This removes the serializer type mismatch while preserving the API enum contract.
+- Commits: [enum serialization fix](https://github.com/easingai-founder/easingai-engine/commit/3954c7f39b78fd34ea826f43e20e0670aa1f81a0); [case-insensitive regression assertion](https://github.com/easingai-founder/easingai-engine/commit/90df25eeca93522c199a3f3933998553f5b45d1a).
+- Validation: New full CI is required for final head 90df25e; no local checkout/network access was available to run Ruff, mypy or pytest locally. Do not call lifecycle work validated until CI succeeds.
+- Spend: $0. No provider calls, paid actions or top-ups.
+- Next action: Verify CI on the final repair commit; if green, proceed to source trust tiers and human-review routing.
