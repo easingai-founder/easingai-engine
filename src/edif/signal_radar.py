@@ -137,7 +137,7 @@ def analyze_opportunities(
         )
     )
     ranked_items = [
-        item.model_copy(update={"status": verification.status.value})
+        item.model_copy(update={"status": EvidenceStatus(verification.status.value)})
         for item, verification in analyzed
     ]
     ranking_explanations = [
