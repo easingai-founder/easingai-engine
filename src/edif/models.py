@@ -23,6 +23,12 @@ class EvidenceStatus(StrEnum):
     CONFLICTED = "conflicted"
     STALE = "stale"
 
+class OpportunityLifecycleStatus(StrEnum):
+    UNKNOWN = "unknown"
+    OPEN = "open"
+    CLOSING_SOON = "closing_soon"
+    EXPIRED = "expired"
+
 class ProviderOperation(StrEnum):
     SEARCH = "search"
     FETCH = "fetch"
@@ -63,6 +69,7 @@ class Opportunity(BaseModel):
     evidence: list[Evidence] = Field(min_length=1)
     confidence: float = Field(default=0.5, ge=0, le=1)
     status: EvidenceStatus = EvidenceStatus.UNVERIFIED
+    lifecycle_status: OpportunityLifecycleStatus = OpportunityLifecycleStatus.UNKNOWN
     conflict_fields: list[str] = Field(default_factory=list)
     metadata: dict[str, Any] = Field(default_factory=dict)
 
