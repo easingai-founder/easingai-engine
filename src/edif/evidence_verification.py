@@ -13,7 +13,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from edif.models import Opportunity
+from edif.models import Opportunity, OpportunityLifecycleStatus
 
 
 class ClaimStatus(StrEnum):
@@ -55,6 +55,8 @@ class RankingExplanation(BaseModel):
 
     model_config = ConfigDict(frozen=True)
     opportunity_key: str
+    lifecycle_status: OpportunityLifecycleStatus
+    lifecycle_priority: int = Field(ge=0, le=3)
     verification_status: ClaimStatus
     verification_priority: int = Field(ge=0, le=3)
     confidence: float = Field(ge=0, le=1)
