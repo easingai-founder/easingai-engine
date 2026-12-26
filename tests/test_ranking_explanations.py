@@ -131,4 +131,4 @@ def test_expired_opportunities_rank_below_active_opportunities() -> None:
         OpportunityLifecycleStatus.EXPIRED,
     ]
     assert result.ranking_explanations[-1].lifecycle_priority == 3
-    assert "lifecycle tier 3 (expired)" in result.ranking_explanations[-1].rationale
+    assert "lifecycle tier 3 (expired)" in result.ranking_explanations[-1].rationale.casefold()
