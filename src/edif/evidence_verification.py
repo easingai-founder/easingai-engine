@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
+from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field
 
