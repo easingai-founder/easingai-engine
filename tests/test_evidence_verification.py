@@ -170,3 +170,22 @@ def test_trusted_domain_matches_subdomains_but_not_lookalikes() -> None:
     assert trusted.claims[0].source_trust_tier.value == "trusted"
     assert lookalike.claims[0].source_trust_tier.value == "unassessed"
     assert lookalike.human_review_required is True
+
+
+def test_mixed_trusted_and_unassessed_sources_still_require_review() -> None:
+    item = opportunity(excerpt="AI founders can apply.")
+    item = item.model_copy(update={"eligibility": "AI", "deadline": None, "benefits": []})
+    second = item.evidence[0].model_copy(
+        update={"source_url": "https://unrated.example.net/program"}
+    )
+    item = item.model_copy(update={"evidence": [item.evidence[0], second]})
+
+    result = verify_opportunity_claims(
+        item,
+        now=NOW,
+        trusted_source_domains={"example.org"},
+    )
+
+    assert result.claims[0].source_trust_tier.value == "unassessed"
+    assert result.claims[0].human_review_required is True
+    assert result.human_review_required is True

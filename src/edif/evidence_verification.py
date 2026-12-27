@@ -147,7 +147,7 @@ def verify_opportunity_claims(
                 continue
             matching_urls.append(str(evidence.source_url))
 
-        trusted_match = any(
+        trusted_match = bool(matching_urls) and all(
             (host := (urlparse(url).hostname or "").casefold().rstrip("."))
             and any(host == domain or host.endswith(f".{domain}") for domain in trusted_domains)
             for url in matching_urls
