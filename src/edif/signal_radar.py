@@ -100,6 +100,7 @@ def analyze_opportunities(
     freshness_days: int = 30,
     *,
     now: datetime | None = None,
+    trusted_source_domains: set[str] | None = None,
 ) -> OpportunityAnalysisResponse:
     """Normalize, verify and rank opportunities without making network calls."""
     checked_at = now or utc_now()
@@ -124,7 +125,12 @@ def analyze_opportunities(
             item.model_copy(update={
                 "lifecycle_status": classify_lifecycle(item.deadline, now=checked_at)
             }),
-            verify_opportunity_claims(item, now=checked_at, freshness_days=freshness_days),
+            verify_opportunity_claims(
+                item,
+                now=checked_at,
+                freshness_days=freshness_days,
+                trusted_source_domains=trusted_source_domains,
+            ),
         )
         for item in normalized.items
     ]

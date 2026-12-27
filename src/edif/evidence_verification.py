@@ -23,6 +23,11 @@ class ClaimStatus(StrEnum):
     CONFLICTED = "conflicted"
 
 
+class SourceTrustTier(StrEnum):
+    TRUSTED = "trusted"
+    UNASSESSED = "unassessed"
+
+
 class ClaimType(StrEnum):
     DEADLINE = "deadline"
     ELIGIBILITY = "eligibility"
@@ -35,6 +40,8 @@ class ClaimResult(BaseModel):
     claim: str
     status: ClaimStatus
     supporting_source_urls: list[str] = Field(default_factory=list)
+    source_trust_tier: SourceTrustTier = SourceTrustTier.UNASSESSED
+    human_review_required: bool = True
     reason: str
 
 
@@ -47,6 +54,7 @@ class OpportunityVerification(BaseModel):
     unverified_claim_count: int
     stale_claim_count: int
     conflicted_claim_count: int
+    human_review_required: bool
     checked_at: datetime
 
 
@@ -90,6 +98,7 @@ def verify_opportunity_claims(
     *,
     now: datetime | None = None,
     freshness_days: int = 30,
+    trusted_source_domains: set[str] | None = None,
 ) -> OpportunityVerification:
     """Verify each populated deadline/eligibility/benefit against fresh excerpts.
 
@@ -104,6 +113,11 @@ def verify_opportunity_claims(
     if checked_at.tzinfo is None:
         checked_at = checked_at.replace(tzinfo=UTC)
     stale_before = checked_at - timedelta(days=freshness_days)
+    trusted_domains = {
+        domain.casefold().strip(".")
+        for domain in (trusted_source_domains or set())
+        if domain.strip(".")
+    }
     results: list[ClaimResult] = []
 
     for claim_type, claim in _claim_values(opportunity):
@@ -133,6 +147,15 @@ def verify_opportunity_claims(
                 continue
             matching_urls.append(str(evidence.source_url))
 
+        trusted_match = any(
+            (host := (urlparse(url).hostname or "").casefold().rstrip("."))
+            and any(host == domain or host.endswith(f".{domain}") for domain in trusted_domains)
+            for url in matching_urls
+        )
+        source_trust_tier = (
+            SourceTrustTier.TRUSTED if trusted_match else SourceTrustTier.UNASSESSED
+        )
+
         if matching_urls:
             status = ClaimStatus.VERIFIED
             reason = "Exact normalized claim phrase found in fresh source excerpt."
@@ -151,6 +174,11 @@ def verify_opportunity_claims(
             claim=claim,
             status=status,
             supporting_source_urls=sorted(set(matching_urls)),
+            source_trust_tier=source_trust_tier,
+            human_review_required=(
+                status is not ClaimStatus.VERIFIED
+                or source_trust_tier is not SourceTrustTier.TRUSTED
+            ),
             reason=reason,
         ))
 
@@ -159,6 +187,7 @@ def verify_opportunity_claims(
         results = [
             result.model_copy(update={
                 "status": ClaimStatus.CONFLICTED,
+                "human_review_required": True,
                 "reason": "Signal Radar identified conflicting values for this opportunity.",
             })
             for result in results
@@ -180,6 +209,7 @@ def verify_opportunity_claims(
         unverified_claim_count=sum(c.status is ClaimStatus.UNVERIFIED for c in results),
         stale_claim_count=sum(c.status is ClaimStatus.STALE for c in results),
         conflicted_claim_count=sum(c.status is ClaimStatus.CONFLICTED for c in results),
+        human_review_required=not results or any(c.human_review_required for c in results),
         checked_at=checked_at,
     )
 

@@ -122,3 +122,51 @@ def test_negative_freshness_window_is_rejected() -> None:
         assert str(exc) == "freshness_days must be greater than or equal to zero"
     else:
         raise AssertionError("negative freshness window must be rejected")
+
+
+
+def test_matching_unassessed_source_requires_human_review() -> None:
+    item = opportunity(excerpt="AI founders can apply.")
+    item = item.model_copy(update={"eligibility": "AI", "deadline": None, "benefits": []})
+
+    result = verify_opportunity_claims(item, now=NOW)
+
+    assert result.status is ClaimStatus.VERIFIED
+    assert result.claims[0].source_trust_tier.value == "unassessed"
+    assert result.claims[0].human_review_required is True
+    assert result.human_review_required is True
+
+
+def test_explicit_trusted_domain_satisfies_source_review_gate() -> None:
+    item = opportunity(excerpt="AI founders can apply.")
+    item = item.model_copy(update={"eligibility": "AI", "deadline": None, "benefits": []})
+
+    result = verify_opportunity_claims(
+        item,
+        now=NOW,
+        trusted_source_domains={"example.org"},
+    )
+
+    assert result.status is ClaimStatus.VERIFIED
+    assert result.claims[0].source_trust_tier.value == "trusted"
+    assert result.claims[0].human_review_required is False
+    assert result.human_review_required is False
+
+
+def test_trusted_domain_matches_subdomains_but_not_lookalikes() -> None:
+    item = opportunity(excerpt="AI founders can apply.")
+    item = item.model_copy(update={"eligibility": "AI", "deadline": None, "benefits": []})
+    item = item.model_copy(update={"evidence": [
+        item.evidence[0].model_copy(update={"source_url": "https://apply.example.org/program"})
+    ]})
+
+    trusted = verify_opportunity_claims(item, now=NOW, trusted_source_domains={"example.org"})
+    lookalike = verify_opportunity_claims(
+        item,
+        now=NOW,
+        trusted_source_domains={"example.org.attacker.test"},
+    )
+
+    assert trusted.claims[0].source_trust_tier.value == "trusted"
+    assert lookalike.claims[0].source_trust_tier.value == "unassessed"
+    assert lookalike.human_review_required is True

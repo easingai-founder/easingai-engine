@@ -234,3 +234,16 @@ Spend policy: hard USD $0. No paid provider calls, browser-agent runs, deep rese
 - Validation: New full CI is required for final head 90df25e; no local checkout/network access was available to run Ruff, mypy or pytest locally. Do not call lifecycle work validated until CI succeeds.
 - Spend: $0. No provider calls, paid actions or top-ups.
 - Next action: Verify CI on the final repair commit; if green, proceed to source trust tiers and human-review routing.
+
+
+## 2026-12-27 — Add explicit source-trust review gate
+
+- Completed: Added an explicit source trust tier to claim verification. Only exact configured domains and their true subdomains are treated as trusted; lookalike suffixes do not match. A text-matched claim from an unassessed source remains text-verified but is flagged for human review. Missing, stale and conflicted claims always require review. No domain is trusted by default.
+- Tests: Added fixture coverage for unassessed-source review, explicit trusted-domain acceptance, and safe subdomain versus lookalike matching.
+- Changed: `src/edif/evidence_verification.py`, `src/edif/signal_radar.py`, `tests/test_evidence_verification.py`, and this log.
+- Commit: Pending creation in this run; CI evidence will be recorded after the branch update.
+- Local validation: Not run. A local checkout attempt failed because this execution environment could not resolve github.com; the full repository could not be cloned to run Ruff, mypy or pytest locally. Remote CI is the validation gate.
+- Spend: $0. No provider calls, top-ups, deployments or billable actions.
+- Blockers: The API does not yet populate a trusted-domain allowlist, so API analyses remain conservatively human-review-required until an operator-managed allowlist is wired. AIsa balance/usage still has no authenticated read-only connection. Opportunity Command Center source/schema remains unavailable. SQLite usage ledger remains single-host.
+- PR #8 remains open, draft and unmerged; no issue state was changed.
+- Next action: Wire a reviewed, operator-managed trusted-domain allowlist into runtime configuration and add API-level tests before treating any source-backed claim as trusted.
