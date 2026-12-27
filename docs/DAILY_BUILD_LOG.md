@@ -250,3 +250,17 @@ Spend policy: hard USD $0. No paid provider calls, browser-agent runs, deep rese
 - Blockers: The API does not yet populate a trusted-domain allowlist, so API analyses remain conservatively human-review-required until an operator-managed allowlist is wired. AIsa balance/usage still has no authenticated read-only connection. Opportunity Command Center source/schema remains unavailable. SQLite usage ledger remains single-host.
 - PR #8 remains open, draft and unmerged; no issue state was changed.
 - Next action: Wire a reviewed, operator-managed trusted-domain allowlist into runtime configuration and add API-level tests before treating any source-backed claim as trusted.
+
+## 2026-12-27 — EDIF-005 trust tiers/review routing, EDIF-006 Command Center dual-read store, EDIF-007 observability/CI/Docker, EDIF-001 ADRs
+
+- Completed (EDIF-005): Added `SourceTrustTier` (`official`, `verified_aggregator`, `community`, `unknown`), configurable `TrustPolicy`, weakest-supporting-source trust evaluation for verified claims, fail-closed `evaluate_review_policy()` routing, `last_seen_at`/`last_verified_at` tracking, `factor_scores` breakdown, and clock-deterministic `normalize_opportunities(..., now=...)`.
+- Completed (EDIF-006 backend): Added single-host `SQLiteOpportunityStore` separating machine snapshots from `manual_overrides` and append-only `review_audit` records. Added authenticated `/v1/command-center/ingest`, `/v1/command-center/opportunities`, `/v1/command-center/opportunities/{key}/review`, `/v1/command-center/opportunities/{key}/reviews`, and `/v1/command-center/export` endpoints with IANA timezone-aware evaluation dates (`Asia/Kolkata`, `UTC`, etc.) and `docs/COMMAND_CENTER_INTEGRATION.md`.
+- Completed (EDIF-007): Added `src/edif/observability.py` with structured JSON logging, automatic sensitive-field redaction, thread-safe `MetricsRegistry`, and `GET /v1/metrics`; fixed `.env.example` literal `\n` and added DB path vars; added `scripts/check_secrets.py` to CI; added non-root `Dockerfile` and `.dockerignore`; updated `docs/OPERATIONS.md` with SQLite backup/restore, Docker run, and metrics docs.
+- Completed (EDIF-001): Added `docs/PRODUCT_BRIEF.md` and ADRs `docs/ADR/0001`–`0004` covering runtime, persistence/dual-read, provider abstraction/`$0` spend, and security/auth.
+- Validation (local `.venv`, Python 3.12.16, rebased onto `5678063`): `ruff check .` passed; `mypy src` passed (17 source files); `python scripts/check_secrets.py` passed; `pytest -v` passed (**58 passed, 1 warning**).
+- Spend: $0. No external provider calls, subscriptions, or top-ups (`TINYFISH_API_KEY`, `AISA_API_KEY`, and `EDIF_API_KEY` are unset in this environment).
+- Remaining external blockers (not forged or closed):
+  - **EDIF-002:** Requires authenticated read-only AIsa session and server-side `TINYFISH_API_KEY` secret to verify live accounts/credits/quotas.
+  - **EDIF-006 frontend:** Requires the Lovable Opportunity Command Center source code / `localStorage` JSON schema to implement the live client mapper.
+  - **Production multi-host & auth:** Both SQLite stores remain single-host; `EDIF_API_KEY` remains a shared service token until per-user RBAC/rotation is added.
+- PR #8 remains open, draft, and unmerged. Next step: wait for CI on the pushed head, then provide Lovable schema/AIsa/TinyFish credentials when ready to close the remaining external items.

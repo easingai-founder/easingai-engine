@@ -9,24 +9,79 @@ pip install -e ".[dev]"
 uvicorn edif.api:app --host 127.0.0.1 --port 8000
 ```
 
-## Health checks
+## Docker run (single-host)
 
-- Liveness: `GET /health/live`
-- Readiness: `GET /health/ready`
+```bash
+docker build -t easingai-edif:local .
+docker run --rm -p 127.0.0.1:8000:8000 \
+  -e EDIF_ENV=production \
+  -e EDIF_API_KEY="replace-with-secret" \
+  -e EDIF_ALLOW_PAID_PROVIDERS=false \
+  -e EDIF_MAX_DAILY_SPEND_USD=0 \
+  -v "$(pwd)/data:/app/data" \
+  easingai-edif:local
+```
+
+## Endpoints
+
+- Liveness: `GET /health/live` (unauthenticated)
+- Readiness: `GET /health/ready` (unauthenticated)
 - Provider inventory: `GET /v1/providers`
-- Usage: `GET /v1/usage`
+- Search: `POST /v1/search`
 - Source retrieval: `POST /v1/fetch` (TinyFish Search/Fetch must be enabled with a server-side key)
+- Normalization: `POST /v1/opportunities/normalize`
+- Verification & ranking analysis: `POST /v1/opportunities/analyze`
+- Command Center dual-read API: `/v1/command-center/*` (see [COMMAND_CENTER_INTEGRATION.md](COMMAND_CENTER_INTEGRATION.md))
+- Usage & reservations: `GET /v1/usage`, `GET /v1/usage/reservations`
+- Runtime metrics (in-process): `GET /v1/metrics`
 
-The usage ledger is process-local and resets on restart. Paid providers remain disabled by default.
+## Environment variables
 
-## Deployment safety
+| Variable | Default | Purpose |
+| :--- | :--- | :--- |
+| `EDIF_ENV` | `development` | Set to `production` to fail closed (HTTP 503) if `EDIF_API_KEY` is missing |
+| `EDIF_API_KEY` | unset | Shared bearer token for non-health routes |
+| `EDIF_ALLOW_PAID_PROVIDERS` | `false` | Deny-by-default billing guard |
+| `EDIF_MAX_DAILY_SPEND_USD` | `0` | Daily UTC spend ceiling |
+| `EDIF_REQUEST_TIMEOUT_SECONDS` | `10` | Upper bound for provider timeouts |
+| `EDIF_LOG_LEVEL` | `INFO` | Structured JSON logger level |
+| `EDIF_USAGE_DB_PATH` | `data/edif_usage.sqlite3` | Single-host SQLite spend reservation ledger |
+| `EDIF_OPPORTUNITIES_DB_PATH` | `data/edif_opportunities.sqlite3` | Single-host SQLite Opportunity Command Center store |
+| `EDIF_ENABLE_TINYFISH_SEARCH` | `false` | Explicitly enable optional TinyFish Search/Fetch adapter |
+| `TINYFISH_API_KEY` | unset | Server-side TinyFish API key (never commit or expose to clients) |
 
-Use `EDIF_API_KEY` as a server-side secret. In production, non-health routes return 503 if it is missing; when configured, all non-health routes require `Authorization: Bearer <key>`. This is a shared service token, not user/role authorization, so keep the API private until stronger identity and abuse controls exist. Configure TinyFish keys through the host secret facility only. Keep paid providers disabled and daily ceiling at zero. Verify CI and health endpoints before exposing routes. Never put vendor keys in frontend variables or repository files.
+## Persistence & backup / restore
+
+Both `EDIF_USAGE_DB_PATH` and `EDIF_OPPORTUNITIES_DB_PATH` are **single-host**
+durable SQLite databases. They survive process restarts, but are **not** safe
+for multi-host concurrent writers (migrate to PostgreSQL/Redis before scaling
+beyond one host).
+
+Backup online safely:
+```bash
+sqlite3 data/edif_usage.sqlite3 ".backup data/edif_usage.backup.sqlite3"
+sqlite3 data/edif_opportunities.sqlite3 ".backup data/edif_opportunities.backup.sqlite3"
+```
+
+Restore: stop the process, move the backup file into place, verify integrity
+with `sqlite3 <file> "PRAGMA integrity_check;"`, restart, and verify
+`/health/ready` and `/v1/command-center/export`.
+
+## Observability & security
+
+- Structured single-line JSON logs include `request_id`, `method`, `path`, `status_code`, and `duration_ms`. Sensitive field names (`authorization`, `api_key`, `token`, `secret`, `password`, `cookie`) are automatically redacted.
+- `GET /v1/metrics` reports in-process provider request counts, errors, timeouts, latencies, costs, and HTTP status buckets.
+- CI runs Ruff, mypy, `scripts/check_secrets.py`, and pytest.
+- In production, keep paid providers disabled and daily spend ceiling at `0` unless explicitly authorized. Keep the API private until user/role authorization, key rotation, and abuse controls are added.
 
 ## Rollback
 
-Revert deployment to the previous known-good commit. Keep previous environment configuration. Confirm health and review sanitized logs. The MVP is stateless, so no database migration or data restore is required.
+Revert deployment to the previous known-good commit/image while keeping prior
+environment variables and SQLite backups intact. Confirm `/health/live`,
+`/health/ready`, and sanitized JSON logs after restart.
 
 ## Incident response
 
-Disable the affected provider adapter. Keep paid-provider access disabled. Capture request ID, provider ID, timestamp and sanitized error details. Never log authorization headers, API keys or sensitive source payloads.
+Disable the affected provider adapter and keep paid-provider access disabled.
+Capture `request_id`, `provider_id`, timestamp, and sanitized error details.
+Never log authorization headers, API keys, or sensitive source payloads.

@@ -14,7 +14,8 @@ from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from edif.models import Opportunity, OpportunityLifecycleStatus
+from edif.models import Opportunity, OpportunityLifecycleStatus, SourceAuthorityTier
+from edif.trust_policy import DEFAULT_TRUST_POLICY, TRUST_PRIORITY, TrustPolicy
 
 
 class ClaimStatus(StrEnum):
@@ -57,6 +58,9 @@ class OpportunityVerification(BaseModel):
     conflicted_claim_count: int
     human_review_required: bool
     checked_at: datetime
+    source_trust_tier: SourceAuthorityTier = SourceAuthorityTier.UNKNOWN
+    last_seen_at: datetime | None = None
+    last_verified_at: datetime | None = None
 
 
 class RankingExplanation(BaseModel):
@@ -68,7 +72,12 @@ class RankingExplanation(BaseModel):
     lifecycle_priority: int = Field(ge=0, le=3)
     verification_status: ClaimStatus
     verification_priority: int = Field(ge=0, le=3)
+    source_trust_tier: SourceAuthorityTier = SourceAuthorityTier.UNKNOWN
+    trust_priority: int = Field(default=3, ge=0, le=3)
     confidence: float = Field(ge=0, le=1)
+    review_required: bool = True
+    review_reasons: list[str] = Field(default_factory=list)
+    factor_scores: dict[str, float] = Field(default_factory=dict)
     rationale: str
 
 
@@ -100,6 +109,7 @@ def verify_opportunity_claims(
     now: datetime | None = None,
     freshness_days: int = 30,
     trusted_source_domains: set[str] | None = None,
+    trust_policy: TrustPolicy = DEFAULT_TRUST_POLICY,
 ) -> OpportunityVerification:
     """Verify each populated deadline/eligibility/benefit against fresh excerpts.
 
@@ -153,7 +163,7 @@ def verify_opportunity_claims(
             and any(host == domain or host.endswith(f".{domain}") for domain in trusted_domains)
             for url in matching_urls
         )
-        source_trust_tier = (
+        claim_trust_tier = (
             SourceTrustTier.TRUSTED if trusted_match else SourceTrustTier.UNASSESSED
         )
 
@@ -175,10 +185,10 @@ def verify_opportunity_claims(
             claim=claim,
             status=status,
             supporting_source_urls=sorted(set(matching_urls)),
-            source_trust_tier=source_trust_tier,
+            source_trust_tier=claim_trust_tier,
             human_review_required=(
                 status is not ClaimStatus.VERIFIED
-                or source_trust_tier is not SourceTrustTier.TRUSTED
+                or claim_trust_tier is not SourceTrustTier.TRUSTED
             ),
             reason=reason,
         ))
@@ -202,6 +212,29 @@ def verify_opportunity_claims(
     else:
         overall = ClaimStatus.VERIFIED
 
+    non_future_times = [
+        ev.retrieved_at.replace(tzinfo=UTC) if ev.retrieved_at.tzinfo is None else ev.retrieved_at
+        for ev in opportunity.evidence
+    ]
+    non_future_times = [ts for ts in non_future_times if ts <= checked_at]
+    last_seen_at = max(non_future_times) if non_future_times else None
+    last_verified_at = checked_at if overall is ClaimStatus.VERIFIED else None
+
+    if overall is ClaimStatus.VERIFIED and results:
+        # Each verified claim gets its best supporting authority tier; the opportunity
+        # takes the weakest tier across claims so no verified claim rests on weaker backing.
+        per_claim_best = [
+            trust_policy.classify_evidence(
+                opportunity.evidence,
+                now=checked_at,
+                supporting_urls=claim.supporting_source_urls,
+            )
+            for claim in results
+        ]
+        source_authority_tier = max(per_claim_best, key=lambda tier: TRUST_PRIORITY[tier])
+    else:
+        source_authority_tier = trust_policy.classify_evidence(opportunity.evidence, now=checked_at)
+
     return OpportunityVerification(
         opportunity_key=opportunity.canonical_key,
         status=overall,
@@ -212,6 +245,9 @@ def verify_opportunity_claims(
         conflicted_claim_count=sum(c.status is ClaimStatus.CONFLICTED for c in results),
         human_review_required=not results or any(c.human_review_required for c in results),
         checked_at=checked_at,
+        source_trust_tier=source_authority_tier,
+        last_seen_at=last_seen_at,
+        last_verified_at=last_verified_at,
     )
 
 

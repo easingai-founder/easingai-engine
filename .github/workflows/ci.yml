@@ -86,5 +86,7 @@ jobs:
         run: ruff check .
       - name: Type check
         run: mypy src
+      - name: Secret pattern check
+        run: python scripts/check_secrets.py
       - name: Tests
         run: pytest

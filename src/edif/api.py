@@ -7,9 +7,10 @@ import ipaddress
 import logging
 import os
 import re
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Annotated, Any
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -18,46 +19,72 @@ from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import Response
 
 from edif.budget import BudgetRejected
-from edif.sqlite_budget import SQLiteSpendLedger
-from edif.evidence_verification import OpportunityAnalysisResponse
 from edif.config import Settings
+from edif.evidence_verification import OpportunityAnalysisResponse
 from edif.models import (
     FetchRequest,
     FetchResponse,
     NormalizeRequest,
     NormalizeResponse,
     ProviderMetadata,
+    ProviderOperation,
     SearchRequest,
     SearchResponse,
-    ProviderOperation,
+    utc_now,
+)
+from edif.observability import JsonLogFormatter, MetricsRegistry, log_event
+from edif.opportunity_store import (
+    CommandCenterIngestRequest,
+    CommandCenterIngestResponse,
+    CommandCenterListResponse,
+    ReviewActionRequest,
+    ReviewAuditEntry,
+    ReviewState,
+    SQLiteOpportunityStore,
+    SourceOrigin,
+    StoredOpportunity,
+    resolve_timezone,
 )
 from edif.providers.empty import EmptyDemoProvider
 from edif.providers.tinyfish import TinyFishSearchProvider
 from edif.registry import ProviderNotFound, ProviderRegistry
 from edif.service import SearchService
 from edif.signal_radar import analyze_opportunities, normalize_opportunities
+from edif.sqlite_budget import SQLiteSpendLedger
 
 settings = Settings.from_env()
-logging.basicConfig(level=settings.log_level, format="%(message)s")
 logger = logging.getLogger("edif")
+logger.setLevel(settings.log_level)
+if not logger.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(JsonLogFormatter())
+    logger.addHandler(_handler)
+    logger.propagate = False
+
 registry = ProviderRegistry()
 tinyfish_provider = TinyFishSearchProvider.from_env()
 if tinyfish_provider is not None:
     registry.register(tinyfish_provider)
 registry.register(EmptyDemoProvider())
-ledger = SQLiteSpendLedger(os.getenv('EDIF_USAGE_DB_PATH', 'data/edif_usage.sqlite3'))
-search_service = SearchService(registry, settings, ledger)
+ledger = SQLiteSpendLedger(os.getenv("EDIF_USAGE_DB_PATH", "data/edif_usage.sqlite3"))
+opportunity_store = SQLiteOpportunityStore(
+    os.getenv("EDIF_OPPORTUNITIES_DB_PATH", "data/edif_opportunities.sqlite3")
+)
+metrics = MetricsRegistry()
+search_service = SearchService(registry, settings, ledger, metrics=metrics)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    logger.info(
-        "edif_started environment=%s providers=%s",
-        settings.environment,
-        len(registry.list_metadata()),
+    log_event(
+        logger,
+        logging.INFO,
+        "edif_started",
+        environment=settings.environment,
+        providers=len(registry.list_metadata()),
     )
     yield
-    logger.info("edif_stopped")
+    log_event(logger, logging.INFO, "edif_stopped")
 
 
 app = FastAPI(
@@ -85,6 +112,7 @@ async def request_context(
     configured_key = os.getenv("EDIF_API_KEY", "").strip()
 
     if settings.environment.lower() == "production" and not configured_key and not is_health:
+        metrics.record_http_request(request.method, request.url.path, 503)
         return JSONResponse(
             status_code=503,
             content={
@@ -104,6 +132,7 @@ async def request_context(
             or supplied_key != supplied_key.strip()
             or not hmac.compare_digest(supplied_key, configured_key)
         ):
+            metrics.record_http_request(request.method, request.url.path, 401)
             return JSONResponse(
                 status_code=401,
                 content={"detail": "Valid bearer token required", "code": "unauthorized"},
@@ -111,8 +140,21 @@ async def request_context(
             )
 
     request.state.request_id = request_id
+    started = time.perf_counter()
     response = await call_next(request)
+    duration_ms = (time.perf_counter() - started) * 1000
     response.headers["x-request-id"] = request_id
+    metrics.record_http_request(request.method, request.url.path, response.status_code)
+    log_event(
+        logger,
+        logging.INFO,
+        "http_request",
+        request_id=request_id,
+        method=request.method,
+        path=request.url.path,
+        status_code=response.status_code,
+        duration_ms=round(duration_ms, 3),
+    )
     return response
 
 
@@ -160,10 +202,23 @@ async def search(payload: SearchRequest, http_request: Request) -> SearchRespons
     except (BudgetRejected, ProviderNotFound):
         raise
     except TimeoutError as exc:
-        logger.warning("provider_timeout request_id=%s provider=%s", request_id, payload.provider_id or "auto")
+        log_event(
+            logger,
+            logging.WARNING,
+            "provider_timeout",
+            request_id=request_id,
+            provider_id=payload.provider_id or "auto",
+        )
         raise HTTPException(status_code=504, detail="Provider request timed out") from exc
     except Exception as exc:
-        logger.exception("provider_failure request_id=%s provider=%s", request_id, payload.provider_id or "auto")
+        log_event(
+            logger,
+            logging.ERROR,
+            "provider_failure",
+            request_id=request_id,
+            provider_id=payload.provider_id or "auto",
+            error_type=type(exc).__name__,
+        )
         raise HTTPException(status_code=502, detail="Provider operation failed") from exc
 
 
@@ -183,14 +238,23 @@ async def fetch_sources(payload: FetchRequest, http_request: Request) -> FetchRe
         if address is not None and not address.is_global:
             raise HTTPException(status_code=400, detail="Non-public IP addresses are not allowed")
 
+    provider_id = "unselected"
+    started = time.perf_counter()
     try:
         provider = registry.select(operation=ProviderOperation.FETCH)
+        provider_id = provider.metadata.provider_id
         ledger.reserve(provider.metadata, settings, request_id=request_id)
         fetch_method = getattr(provider, "fetch", None)
         if fetch_method is None:
             raise ProviderNotFound("Selected provider does not implement fetch")
         timeout = min(provider.metadata.timeout_seconds, settings.request_timeout_seconds)
         result = await asyncio.wait_for(fetch_method(payload), timeout=timeout)
+        elapsed_ms = (time.perf_counter() - started) * 1000
+        metrics.record_provider_call(
+            provider_id,
+            latency_ms=max(result.latency_ms, elapsed_ms),
+            cost_usd=provider.metadata.estimated_cost_usd,
+        )
         return FetchResponse(
             provider_id=result.provider_id,
             pages=result.pages,
@@ -201,10 +265,27 @@ async def fetch_sources(payload: FetchRequest, http_request: Request) -> FetchRe
     except (BudgetRejected, ProviderNotFound):
         raise
     except TimeoutError as exc:
-        logger.warning("provider_fetch_timeout request_id=%s", request_id)
+        metrics.record_provider_call(
+            provider_id,
+            latency_ms=(time.perf_counter() - started) * 1000,
+            error=True,
+            timeout=True,
+        )
+        log_event(logger, logging.WARNING, "provider_fetch_timeout", request_id=request_id)
         raise HTTPException(status_code=504, detail="Source fetch timed out") from exc
     except Exception as exc:
-        logger.exception("provider_fetch_failure request_id=%s", request_id)
+        metrics.record_provider_call(
+            provider_id,
+            latency_ms=(time.perf_counter() - started) * 1000,
+            error=True,
+        )
+        log_event(
+            logger,
+            logging.ERROR,
+            "provider_fetch_failure",
+            request_id=request_id,
+            error_type=type(exc).__name__,
+        )
         raise HTTPException(status_code=502, detail="Source fetch failed") from exc
 
 
@@ -231,8 +312,133 @@ async def normalize(request: NormalizeRequest) -> NormalizeResponse:
     tags=["signal-radar"],
 )
 async def analyze(request: NormalizeRequest) -> OpportunityAnalysisResponse:
-    """Normalize, verify and rank supplied opportunities using existing evidence."""
+    """Normalize, verify, route for review, and rank supplied opportunities."""
     return analyze_opportunities(request.items, request.freshness_days)
+
+
+@app.post(
+    "/v1/command-center/ingest",
+    response_model=CommandCenterIngestResponse,
+    tags=["command-center"],
+)
+async def command_center_ingest(
+    payload: CommandCenterIngestRequest,
+) -> CommandCenterIngestResponse:
+    """Ingest discovered or migrated opportunities without overwriting manual edits."""
+    try:
+        tz = resolve_timezone(payload.timezone)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    evaluated_at = utc_now()
+    analysis = analyze_opportunities(
+        payload.items,
+        payload.freshness_days,
+        now=evaluated_at,
+    )
+    stored, preserved = opportunity_store.upsert_analyzed(
+        analysis.items,
+        analysis.verifications,
+        analysis.ranking_explanations,
+        source_origin=payload.source_origin,
+        now=evaluated_at,
+    )
+    return CommandCenterIngestResponse(
+        evaluated_at_utc=evaluated_at,
+        evaluated_date_local=evaluated_at.astimezone(tz).date().isoformat(),
+        timezone=payload.timezone,
+        total_received=analysis.total_received,
+        total_ingested=len(stored),
+        preserved_overrides_count=preserved,
+        items=stored,
+    )
+
+
+@app.get(
+    "/v1/command-center/opportunities",
+    response_model=CommandCenterListResponse,
+    tags=["command-center"],
+)
+async def command_center_list(
+    review_state: Annotated[ReviewState | None, Query()] = None,
+    source_origin: Annotated[SourceOrigin | None, Query()] = None,
+    only_review_required: bool = Query(default=False),
+    timezone: str = Query(default="UTC", max_length=64),
+    limit: int = Query(default=100, ge=1, le=500),
+) -> CommandCenterListResponse:
+    """List dual-read opportunities using a timezone-aware current date."""
+    try:
+        tz = resolve_timezone(timezone)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    evaluated_at = utc_now()
+    items = opportunity_store.list_opportunities(
+        review_state=review_state,
+        source_origin=source_origin,
+        only_review_required=only_review_required,
+        limit=limit,
+    )
+    return CommandCenterListResponse(
+        evaluated_at_utc=evaluated_at,
+        evaluated_date_local=evaluated_at.astimezone(tz).date().isoformat(),
+        timezone=timezone,
+        total=len(items),
+        items=items,
+    )
+
+
+@app.get(
+    "/v1/command-center/export",
+    tags=["command-center"],
+)
+async def command_center_export(
+    timezone: str = Query(default="UTC", max_length=64),
+) -> dict[str, Any]:
+    """Export dual-read snapshot for backup, migration verification, or rollback."""
+    try:
+        return opportunity_store.export_dual_read(timezone=timezone)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post(
+    "/v1/command-center/opportunities/{opportunity_key:path}/review",
+    response_model=StoredOpportunity,
+    tags=["command-center"],
+)
+async def command_center_review(
+    opportunity_key: str,
+    action: ReviewActionRequest,
+) -> StoredOpportunity:
+    """Record human approval, rejection, or manual overrides with audit history."""
+    try:
+        return opportunity_store.record_review(opportunity_key, action)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Opportunity not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get(
+    "/v1/command-center/opportunities/{opportunity_key:path}/reviews",
+    response_model=list[ReviewAuditEntry],
+    tags=["command-center"],
+)
+async def command_center_review_history(
+    opportunity_key: str,
+    limit: int = Query(default=50, ge=1, le=100),
+) -> list[ReviewAuditEntry]:
+    """Return newest human-review audit entries for an opportunity."""
+    if opportunity_store.get(opportunity_key) is None:
+        raise HTTPException(status_code=404, detail="Opportunity not found")
+    return opportunity_store.review_history(opportunity_key, limit=limit)
+
+
+@app.get("/v1/metrics", tags=["operations"])
+async def runtime_metrics() -> dict[str, Any]:
+    """Return in-process provider latency/error metrics and HTTP route counts."""
+    return metrics.snapshot()
 
 
 @app.get("/v1/usage", tags=["operations"])

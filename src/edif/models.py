@@ -29,6 +29,14 @@ class OpportunityLifecycleStatus(StrEnum):
     CLOSING_SOON = "closing_soon"
     EXPIRED = "expired"
 
+
+class SourceAuthorityTier(StrEnum):
+    OFFICIAL = "official"
+    VERIFIED_AGGREGATOR = "verified_aggregator"
+    COMMUNITY = "community"
+    UNKNOWN = "unknown"
+
+
 class ProviderOperation(StrEnum):
     SEARCH = "search"
     FETCH = "fetch"
@@ -70,6 +78,12 @@ class Opportunity(BaseModel):
     confidence: float = Field(default=0.5, ge=0, le=1)
     status: EvidenceStatus = EvidenceStatus.UNVERIFIED
     lifecycle_status: OpportunityLifecycleStatus = OpportunityLifecycleStatus.UNKNOWN
+    source_trust_tier: SourceAuthorityTier = SourceAuthorityTier.UNKNOWN
+    last_seen_at: datetime | None = None
+    last_verified_at: datetime | None = None
+    review_required: bool = True
+    review_reasons: list[str] = Field(default_factory=list)
+    relevance_score: float | None = Field(default=None, ge=0, le=1)
     conflict_fields: list[str] = Field(default_factory=list)
     metadata: dict[str, Any] = Field(default_factory=dict)
 
