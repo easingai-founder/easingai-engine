@@ -14,18 +14,21 @@ from typing import Annotated, Any
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
+from pydantic import BaseModel, Field
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import Response
 
 from edif.budget import BudgetRejected
 from edif.config import Settings
+from edif.digest import build_signal_digest, render_digest_markdown
 from edif.evidence_verification import OpportunityAnalysisResponse
 from edif.models import (
     FetchRequest,
     FetchResponse,
     NormalizeRequest,
     NormalizeResponse,
+    Opportunity,
     ProviderMetadata,
     ProviderOperation,
     SearchRequest,
@@ -48,11 +51,35 @@ from edif.opportunity_store import (
 from edif.providers.empty import EmptyDemoProvider
 from edif.providers.tinyfish import TinyFishSearchProvider
 from edif.registry import ProviderNotFound, ProviderRegistry
+from edif.relevance import FitAssessment, OrganizationProfile, score_opportunity_fit
+from edif.resilience import CircuitBreakerRegistry, CircuitOpenError
 from edif.service import SearchService
 from edif.signal_radar import analyze_opportunities, normalize_opportunities
 from edif.sqlite_budget import SQLiteSpendLedger
+from edif.trust_policy import TrustPolicy
+
+
+class FitScoreRequest(BaseModel):
+    profile: OrganizationProfile
+    items: list[Opportunity] = Field(default_factory=list, max_length=500)
+
+
+class FitScoreResponse(BaseModel):
+    total: int
+    assessments: list[FitAssessment]
+
+
+def _build_trust_policy(cfg: Settings) -> TrustPolicy:
+    return TrustPolicy(
+        official_domains=cfg.official_domains,
+        verified_aggregator_domains=cfg.verified_aggregator_domains,
+        community_domains=cfg.community_domains,
+        min_confidence_without_review=cfg.min_confidence_without_review,
+    )
+
 
 settings = Settings.from_env()
+trust_policy = _build_trust_policy(settings)
 logger = logging.getLogger("edif")
 logger.setLevel(settings.log_level)
 if not logger.handlers:
@@ -71,7 +98,17 @@ opportunity_store = SQLiteOpportunityStore(
     os.getenv("EDIF_OPPORTUNITIES_DB_PATH", "data/edif_opportunities.sqlite3")
 )
 metrics = MetricsRegistry()
-search_service = SearchService(registry, settings, ledger, metrics=metrics)
+circuit_breakers = CircuitBreakerRegistry(
+    failure_threshold=settings.circuit_breaker_failure_threshold,
+    recovery_seconds=settings.circuit_breaker_recovery_seconds,
+)
+search_service = SearchService(
+    registry,
+    settings,
+    ledger,
+    metrics=metrics,
+    circuit_breakers=circuit_breakers,
+)
 
 
 @asynccontextmanager
@@ -174,6 +211,14 @@ async def provider_not_found_handler(_: Request, exc: ProviderNotFound) -> JSONR
     )
 
 
+@app.exception_handler(CircuitOpenError)
+async def circuit_open_handler(_: Request, exc: CircuitOpenError) -> JSONResponse:
+    return JSONResponse(
+        status_code=503,
+        content={"detail": str(exc), "code": "provider_circuit_open"},
+    )
+
+
 @app.get("/health/live", tags=["health"])
 async def liveness() -> dict[str, str]:
     return {"status": "alive"}
@@ -199,7 +244,7 @@ async def search(payload: SearchRequest, http_request: Request) -> SearchRespons
     request_id = http_request.state.request_id
     try:
         return await search_service.search(payload, request_id=request_id)
-    except (BudgetRejected, ProviderNotFound):
+    except (BudgetRejected, ProviderNotFound, CircuitOpenError):
         raise
     except TimeoutError as exc:
         log_event(
@@ -243,6 +288,8 @@ async def fetch_sources(payload: FetchRequest, http_request: Request) -> FetchRe
     try:
         provider = registry.select(operation=ProviderOperation.FETCH)
         provider_id = provider.metadata.provider_id
+        if not circuit_breakers.allow_request(provider_id):
+            raise CircuitOpenError(f"Provider '{provider_id}' circuit breaker is open")
         ledger.reserve(provider.metadata, settings, request_id=request_id)
         fetch_method = getattr(provider, "fetch", None)
         if fetch_method is None:
@@ -250,6 +297,7 @@ async def fetch_sources(payload: FetchRequest, http_request: Request) -> FetchRe
         timeout = min(provider.metadata.timeout_seconds, settings.request_timeout_seconds)
         result = await asyncio.wait_for(fetch_method(payload), timeout=timeout)
         elapsed_ms = (time.perf_counter() - started) * 1000
+        circuit_breakers.record_success(provider_id)
         metrics.record_provider_call(
             provider_id,
             latency_ms=max(result.latency_ms, elapsed_ms),
@@ -262,9 +310,10 @@ async def fetch_sources(payload: FetchRequest, http_request: Request) -> FetchRe
             retrieved_at=result.retrieved_at,
             latency_ms=result.latency_ms,
         )
-    except (BudgetRejected, ProviderNotFound):
+    except (BudgetRejected, ProviderNotFound, CircuitOpenError):
         raise
     except TimeoutError as exc:
+        circuit_breakers.record_failure(provider_id)
         metrics.record_provider_call(
             provider_id,
             latency_ms=(time.perf_counter() - started) * 1000,
@@ -274,6 +323,7 @@ async def fetch_sources(payload: FetchRequest, http_request: Request) -> FetchRe
         log_event(logger, logging.WARNING, "provider_fetch_timeout", request_id=request_id)
         raise HTTPException(status_code=504, detail="Source fetch timed out") from exc
     except Exception as exc:
+        circuit_breakers.record_failure(provider_id)
         metrics.record_provider_call(
             provider_id,
             latency_ms=(time.perf_counter() - started) * 1000,
@@ -313,7 +363,25 @@ async def normalize(request: NormalizeRequest) -> NormalizeResponse:
 )
 async def analyze(request: NormalizeRequest) -> OpportunityAnalysisResponse:
     """Normalize, verify, route for review, and rank supplied opportunities."""
-    return analyze_opportunities(request.items, request.freshness_days)
+    return analyze_opportunities(
+        request.items,
+        request.freshness_days,
+        trusted_source_domains=set(settings.trusted_source_domains) or None,
+        trust_policy=trust_policy,
+    )
+
+
+@app.post(
+    "/v1/opportunities/score-fit",
+    response_model=FitScoreResponse,
+    tags=["signal-radar"],
+)
+async def score_fit(payload: FitScoreRequest) -> FitScoreResponse:
+    """Score opportunities against an explicitly supplied organization profile."""
+    assessments = [
+        score_opportunity_fit(item, payload.profile) for item in payload.items
+    ]
+    return FitScoreResponse(total=len(assessments), assessments=assessments)
 
 
 @app.post(
@@ -335,6 +403,8 @@ async def command_center_ingest(
         payload.items,
         payload.freshness_days,
         now=evaluated_at,
+        trusted_source_domains=set(settings.trusted_source_domains) or None,
+        trust_policy=trust_policy,
     )
     stored, preserved = opportunity_store.upsert_analyzed(
         analysis.items,
@@ -389,6 +459,28 @@ async def command_center_list(
 
 
 @app.get(
+    "/v1/command-center/digest",
+    response_model=None,
+    tags=["command-center"],
+)
+async def command_center_digest(
+    timezone: str = Query(default="UTC", max_length=64),
+    output_format: Annotated[str, Query(alias="format")] = "json",
+) -> Response | dict[str, Any]:
+    """Generate an actionable JSON or Markdown Signal Radar digest."""
+    if output_format not in {"json", "markdown"}:
+        raise HTTPException(status_code=400, detail="format must be 'json' or 'markdown'")
+    try:
+        records = opportunity_store.list_opportunities(limit=500)
+        digest = build_signal_digest(records, timezone=timezone)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if output_format == "markdown":
+        return PlainTextResponse(render_digest_markdown(digest), media_type="text/markdown")
+    return digest.model_dump(mode="json")
+
+
+@app.get(
     "/v1/command-center/export",
     tags=["command-center"],
 )
@@ -435,10 +527,31 @@ async def command_center_review_history(
     return opportunity_store.review_history(opportunity_key, limit=limit)
 
 
+@app.get("/v1/policy", tags=["operations"])
+async def active_policy() -> dict[str, Any]:
+    """Return read-only runtime spend, trust-allowlist, and circuit-breaker policy."""
+    return {
+        "environment": settings.environment,
+        "allow_paid_providers": settings.allow_paid_providers,
+        "max_daily_spend_usd": settings.max_daily_spend_usd,
+        "request_timeout_seconds": settings.request_timeout_seconds,
+        "trusted_source_domains": sorted(settings.trusted_source_domains),
+        "official_domains": sorted(settings.official_domains),
+        "verified_aggregator_domains": sorted(settings.verified_aggregator_domains),
+        "community_domains": sorted(settings.community_domains),
+        "min_confidence_without_review": settings.min_confidence_without_review,
+        "circuit_breaker_failure_threshold": settings.circuit_breaker_failure_threshold,
+        "circuit_breaker_recovery_seconds": settings.circuit_breaker_recovery_seconds,
+    }
+
+
 @app.get("/v1/metrics", tags=["operations"])
 async def runtime_metrics() -> dict[str, Any]:
-    """Return in-process provider latency/error metrics and HTTP route counts."""
-    return metrics.snapshot()
+    """Return in-process provider latency/error metrics, route counts, and breaker state."""
+    return {
+        **metrics.snapshot(),
+        "circuit_breakers": circuit_breakers.snapshot(),
+    }
 
 
 @app.get("/v1/usage", tags=["operations"])

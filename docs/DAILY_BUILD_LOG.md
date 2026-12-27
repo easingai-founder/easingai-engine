@@ -264,3 +264,13 @@ Spend policy: hard USD $0. No paid provider calls, browser-agent runs, deep rese
   - **EDIF-006 frontend:** Requires the Lovable Opportunity Command Center source code / `localStorage` JSON schema to implement the live client mapper.
   - **Production multi-host & auth:** Both SQLite stores remain single-host; `EDIF_API_KEY` remains a shared service token until per-user RBAC/rotation is added.
 - PR #8 remains open, draft, and unmerged. Next step: wait for CI on the pushed head, then provide Lovable schema/AIsa/TinyFish credentials when ready to close the remaining external items.
+
+
+## 2026-12-27 — M7/M8 advanced features, roadmap enhancement, and merge readiness
+
+- Completed (M7 — Resilience & policy): Added `src/edif/resilience.py` (`CircuitBreakerRegistry`, `CircuitOpenError`, `closed`/`open`/`half_open` transitions), wired circuit breakers into `SearchService`, `/v1/search`, `/v1/fetch`, and `GET /v1/metrics` with HTTP `503` fail-fast handling. Wired operator-managed domain allowlists (`EDIF_TRUSTED_SOURCE_DOMAINS`, `EDIF_OFFICIAL_DOMAINS`, `EDIF_VERIFIED_AGGREGATOR_DOMAINS`, `EDIF_COMMUNITY_DOMAINS`, `EDIF_MIN_CONFIDENCE_WITHOUT_REVIEW`) from `Settings` into `/v1/opportunities/analyze` and `/v1/command-center/ingest`. Added read-only `GET /v1/policy`.
+- Completed (M8 — Intelligence & personalization): Added `src/edif/relevance.py` (`OrganizationProfile`, `score_opportunity_fit()`, `POST /v1/opportunities/score-fit`) and `src/edif/digest.py` (`build_signal_digest()`, `render_digest_markdown()`, `GET /v1/command-center/digest?format=json|markdown`).
+- Enhanced roadmap: Upgraded `ROADMAP.md` to unified M0–M10 milestones aligned with `easingai-founder/easingai` PR #1 (`docs/ROADMAP.md` & `docs/PROJECT_STATUS.md`).
+- Validation (local `.venv`, Python 3.12.16): `ruff check .` passed; `mypy src` passed (20 source files); `python scripts/check_secrets.py` passed; `pytest -v` passed (**68 passed, 1 warning**).
+- Spend: $0. Zero external provider calls, zero secrets committed.
+- Remaining external blockers tracked in M1/M5: **EDIF-002** (AIsa/TinyFish live credentials) and **EDIF-006** frontend mapper (Lovable Opportunity Command Center schema).

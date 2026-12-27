@@ -31,9 +31,11 @@ docker run --rm -p 127.0.0.1:8000:8000 \
 - Source retrieval: `POST /v1/fetch` (TinyFish Search/Fetch must be enabled with a server-side key)
 - Normalization: `POST /v1/opportunities/normalize`
 - Verification & ranking analysis: `POST /v1/opportunities/analyze`
-- Command Center dual-read API: `/v1/command-center/*` (see [COMMAND_CENTER_INTEGRATION.md](COMMAND_CENTER_INTEGRATION.md))
+- Organization eligibility & fit scoring: `POST /v1/opportunities/score-fit`
+- Command Center dual-read API: `/v1/command-center/*` including `GET /v1/command-center/digest?timezone=Asia/Kolkata&format=json|markdown` (see [COMMAND_CENTER_INTEGRATION.md](COMMAND_CENTER_INTEGRATION.md))
+- Read-only policy summary: `GET /v1/policy`
 - Usage & reservations: `GET /v1/usage`, `GET /v1/usage/reservations`
-- Runtime metrics (in-process): `GET /v1/metrics`
+- Runtime metrics & circuit breakers (in-process): `GET /v1/metrics`
 
 ## Environment variables
 
@@ -47,6 +49,13 @@ docker run --rm -p 127.0.0.1:8000:8000 \
 | `EDIF_LOG_LEVEL` | `INFO` | Structured JSON logger level |
 | `EDIF_USAGE_DB_PATH` | `data/edif_usage.sqlite3` | Single-host SQLite spend reservation ledger |
 | `EDIF_OPPORTUNITIES_DB_PATH` | `data/edif_opportunities.sqlite3` | Single-host SQLite Opportunity Command Center store |
+| `EDIF_TRUSTED_SOURCE_DOMAINS` | empty | Comma-separated allowlist for per-claim `SourceTrustTier.TRUSTED` (empty = fail-closed) |
+| `EDIF_OFFICIAL_DOMAINS` | empty | Comma-separated allowlist for `SourceAuthorityTier.OFFICIAL` |
+| `EDIF_VERIFIED_AGGREGATOR_DOMAINS` | empty | Comma-separated allowlist for `SourceAuthorityTier.VERIFIED_AGGREGATOR` |
+| `EDIF_COMMUNITY_DOMAINS` | empty | Comma-separated list for `SourceAuthorityTier.COMMUNITY` |
+| `EDIF_MIN_CONFIDENCE_WITHOUT_REVIEW` | `0.7` | Minimum confidence required to skip human review |
+| `EDIF_CIRCUIT_BREAKER_FAILURE_THRESHOLD` | `3` | Consecutive failures before opening a provider circuit |
+| `EDIF_CIRCUIT_BREAKER_RECOVERY_SECONDS` | `60` | Cooldown before transitioning `open` → `half_open` |
 | `EDIF_ENABLE_TINYFISH_SEARCH` | `false` | Explicitly enable optional TinyFish Search/Fetch adapter |
 | `TINYFISH_API_KEY` | unset | Server-side TinyFish API key (never commit or expose to clients) |
 

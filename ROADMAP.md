@@ -1,37 +1,43 @@
 # EasingAI Engineering Roadmap
 
 ## Mission
-Build EDIF (EasingAI Data Intelligence Framework), a provider-agnostic data intelligence and API orchestration layer. Signal Radar is its first product use case: discover, enrich, verify and rank startup programmes, grants, credits, hackathons and developer opportunities for EasingAI.
+Build **EDIF** (EasingAI Data Intelligence Framework), a provider-agnostic data intelligence and API orchestration layer inside `easingai-engine`. **Signal Radar** is its first product use case: discover, enrich, verify, score, digest, and route startup programmes, grants, credits, hackathons, and developer opportunities for EasingAI.
 
 ## Product boundaries
-- **EDIF:** provider registry, routing, normalized contracts, provenance, cost controls and orchestration APIs.
-- **Signal Radar:** opportunity discovery, evidence verification, eligibility analysis, scoring and delivery.
-- **Opportunity Command Center:** existing user-facing application; integrate rather than replace it.
+- **EasingAI Platform (`easingai-founder/easingai`):** product applications, dashboards, enterprise workflows, and user experience.
+- **EDIF (`easingai-engine/src/edif/`):** provider registry, resilience/circuit breakers, normalized contracts, provenance, spend controls, and orchestration APIs.
+- **Signal Radar (`easingai-engine`):** opportunity discovery, claim verification, trust-tier classification, eligibility/fit scoring, human-review routing, ranking, and digests.
+- **Opportunity Command Center:** existing Lovable user-facing application; integrate via authenticated `/v1/command-center/*` APIs without replacing its UI or losing `localStorage` data.
 - **APIForge Studio:** separate future developer-facing API product; not an MVP dependency.
 
-## Milestones
-1. **M0 — Foundation & specification:** product scope, architecture, ADRs, repo standards and security baseline. Issue #1.
-2. **M1 — Provider evaluation:** AIsa account/credit verification, MCP inspection and provider comparison using free discovery only. Issue #2.
-3. **M2 — Provider abstraction:** typed provider contracts, registry, routing, normalized evidence envelope and hard cost guardrails. Issue #3.
-4. **M3 — Signal Radar MVP:** discover opportunities and normalize source-backed records. Issue #4.
-5. **M4 — Trust & relevance:** verification, conflict detection, freshness and explainable scoring. Issue #5.
-6. **M5 — Product integration:** connect the existing Opportunity Command Center without data loss. Issue #6.
-7. **M6 — Operational readiness:** CI, tests, security, observability, deployment and backup runbooks. Issue #7.
+## Milestones (M0–M10)
+
+| Milestone | Scope | Status | Reference |
+| :--- | :--- | :--- | :--- |
+| **M0 — Foundation & specification** | Product brief, architecture, ADRs (`0001`–`0004`), repo standards, security baseline | **Complete** | [Issue #1](https://github.com/easingai-founder/easingai-engine/issues/1), [PRODUCT_BRIEF.md](docs/PRODUCT_BRIEF.md) |
+| **M1 — Provider evaluation** | AIsa account/credit verification, TinyFish free-tier limits, MCP inspection | **Partially complete** (TinyFish docs audited; AIsa & live TinyFish key pending) | [Issue #2](https://github.com/easingai-founder/easingai-engine/issues/2), [VENDOR_SCORECARD.md](docs/VENDOR_SCORECARD.md) |
+| **M2 — Provider abstraction** | Typed provider protocol, registry, normalized envelope, atomic `$0` SQLite spend guard, optional TinyFish adapter | **Complete** | [Issue #3](https://github.com/easingai-founder/easingai-engine/issues/3) |
+| **M3 — Signal Radar MVP** | Deterministic normalization, deduplication, conflict detection, stale/future-dated guards | **Complete** | [Issue #4](https://github.com/easingai-founder/easingai-engine/issues/4) |
+| **M4 — Trust, verification & ranking** | Claim-level verification, UTC lifecycle expiry, `SourceTrustTier` + `SourceAuthorityTier`, fail-closed human-review routing, explainable `factor_scores`, provenance timestamps | **Complete** | [Issue #5](https://github.com/easingai-founder/easingai-engine/issues/5) |
+| **M5 — Product integration** | Backend dual-read SQLite store, manual override preservation, review audit trail, timezone-aware APIs, migration/rollback guide | **Backend complete** (Lovable frontend schema/mapper pending) | [Issue #6](https://github.com/easingai-founder/easingai-engine/issues/6), [COMMAND_CENTER_INTEGRATION.md](docs/COMMAND_CENTER_INTEGRATION.md) |
+| **M6 — Operational readiness** | CI (Ruff, mypy, secret pattern check, pytest), JSON logs with redaction, `GET /v1/metrics`, non-root Dockerfile, SQLite backup/restore runbook | **Complete** | [Issue #7](https://github.com/easingai-founder/easingai-engine/issues/7), [OPERATIONS.md](docs/OPERATIONS.md) |
+| **M7 — Resilience & policy governance** | Per-provider `CircuitBreakerRegistry`, operator-managed trusted-domain allowlists (`EDIF_TRUSTED_SOURCE_DOMAINS`, etc.), read-only `GET /v1/policy`, HTTP 503 fail-fast | **Complete** | `src/edif/resilience.py`, `src/edif/config.py` |
+| **M8 — Intelligence & personalization** | `OrganizationProfile` eligibility/fit scoring (`POST /v1/opportunities/score-fit`), JSON & Markdown Signal Radar digests (`GET /v1/command-center/digest`) | **Core complete** (n8n/webhook delivery next) | `src/edif/relevance.py`, `src/edif/digest.py` |
+| **M9 — Multi-tenant scale & auth** | PostgreSQL/Redis migration from single-host SQLite, per-user RBAC / OIDC / Auth0, key rotation, rate limiting, DNS-rebinding SSRF hardening | **Planned** | Prerequisite before public multi-user launch |
+| **M10 — Agent orchestration & platform SDK** | Multi-provider LLM routing with strict cost caps, RAG/retrieval pipelines, tool calling, OpenAPI SDK generation for `easingai` platform | **Planned** | Connects `easingai` UI to `easingai-engine` |
 
 ## Non-negotiable engineering guardrails
-- Default spend is **$0**. No billable provider requests, subscriptions or top-ups without explicit user approval for a defined cap.
-- Never store credentials in source control, issue bodies, logs or frontend bundles.
-- All external claims must carry source URL, retrieval time, verification time and confidence/evidence status.
-- Unknown information stays unknown. Never invent dates, eligibility, benefits or provider capabilities.
+- Default spend is **$0**. No billable provider requests, subscriptions, or top-ups without explicit user approval for a defined cap.
+- Never store credentials in source control, issue bodies, logs, or frontend bundles.
+- All external claims carry source URL, retrieval time, verification time, and confidence/evidence status.
+- Unknown information stays unknown. Never invent dates, eligibility, benefits, or provider capabilities.
 - Preserve existing Lovable projects and user data. Use migration/rollback plans before changing persistence.
-- Prefer simple architecture and existing infrastructure; add databases, queues and paid services only when justified.
-- Work on feature branches; use pull requests and CI. Do not push directly to main for feature work.
+- Prefer simple architecture and existing infrastructure; add databases, queues, and paid services only when justified.
+- Work on feature branches; use pull requests and CI. Do not push directly to `main` for feature work.
 
-## Definition of ready
-An issue has a clear problem, scope, dependencies, acceptance criteria, security/cost constraints and test strategy.
-
-## Definition of done
-Implementation is reviewed, tests pass, docs are updated, evidence is linked, secrets are absent, and cost/operational implications are recorded.
+## Definition of ready & done
+- **Ready:** clear problem, scope, dependencies, acceptance criteria, security/cost constraints, and test strategy.
+- **Done:** implementation reviewed, lint/type/secret/test checks pass in CI, docs updated, evidence linked, secrets absent, and cost/operational implications recorded.
 
 ## Issue index
 - [#1 Product scope and architecture](https://github.com/easingai-founder/easingai-engine/issues/1)
@@ -42,16 +48,4 @@ Implementation is reviewed, tests pass, docs are updated, evidence is linked, se
 - [#6 Opportunity Command Center integration](https://github.com/easingai-founder/easingai-engine/issues/6)
 - [#7 CI, security and operations](https://github.com/easingai-founder/easingai-engine/issues/7)
 - [Vendor & zero-cost tool scorecard](docs/VENDOR_SCORECARD.md)
-
-## Current build status
-
-- **Foundation scaffold:** FastAPI app, provider protocol/registry, provider metadata, normalized opportunity/evidence contracts and spend guard committed on the feature branch.
-- **Signal Radar core:** deterministic deduplication, freshness marking and conflicting-field detection implemented. Optional TinyFish Search and Fetch adapters are implemented; they remain disabled until a server-side API key is configured and explicitly enabled.
-- **Operations:** liveness/readiness, provider inventory, usage/request counters and bearer-token API authentication added. Production requests fail closed if the API key is missing. CI runs Ruff, mypy and pytest.
-- **Safety:** no paid provider requests, credentials or database configured. Demo provider performs no network calls and intentionally returns no fabricated records.
-- **Latest verified CI:** successful GitHub Actions run for commit `bed1609db017fcac5ed3df9ad30315d8a947b7fa` (Ruff, mypy, pytest).
-- **Known blockers before deployment:** API bearer-token auth is a basic service key, not full user/role authorization; usage ledger is in-memory; TinyFish backend key and live quota are unverified. Keep the API private until identity, durable limits and deployment controls are completed.
-
-## Daily execution log
-
-- **2026-12-11:** Implemented EDIF API scaffold, provider abstraction, deny-by-default spend guard, optional TinyFish Search/Fetch adapters, source retrieval endpoint, Signal Radar normalization/deduplication/conflict detection, bearer-token auth, request counters, docs and GitHub Actions CI. Latest CI passed (Ruff, mypy, pytest). No external provider calls; spend $0. Next: evidence-to-opportunity verification and production-grade auth/usage controls.
+- [Daily build log](docs/DAILY_BUILD_LOG.md)
