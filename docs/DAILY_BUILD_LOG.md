@@ -239,9 +239,9 @@ Spend policy: hard USD $0. No paid provider calls, browser-agent runs, deep rese
 ## 2026-12-27 — Add explicit source-trust review gate
 
 - Completed: Added an explicit source trust tier to claim verification. Only exact configured domains and their true subdomains are treated as trusted; lookalike suffixes do not match. A text-matched claim from an unassessed source remains text-verified but is flagged for human review. Missing, stale and conflicted claims always require review. No domain is trusted by default.
-- Tests: Added fixture coverage for unassessed-source review, explicit trusted-domain acceptance, and safe subdomain versus lookalike matching.
+- Tests: Added fixture coverage for unassessed-source review, explicit trusted-domain acceptance, safe subdomain versus lookalike matching, and mixed trusted/unassessed evidence requiring review.
 - Changed: `src/edif/evidence_verification.py`, `src/edif/signal_radar.py`, `tests/test_evidence_verification.py`, and this log.
-- Commit: [3f5035b](https://github.com/easingai-founder/easingai-engine/commit/3f5035b712365e4dc5f290f643a8b2d67349e0a3) pushed to `roadmap/edif-signal-radar`.
+- Commits: [3f5035b](https://github.com/easingai-founder/easingai-engine/commit/3f5035b712365e4dc5f290f643a8b2d67349e0a3) adds source trust/review fields; [b787c62](https://github.com/easingai-founder/easingai-engine/commit/b787c62f936c06b40c6f9fc029bf77daab89d4d7) tightens the rule so every supporting source must be trusted.
 - CI: [Run 52047783840](https://github.com/easingai-founder/easingai-engine/actions/runs/52047783840) was created for this exact head; change-scope completed successfully and the quality job was queued at the time of this log update. Do not call the change validated until Ruff, mypy and pytest finish successfully.
 - Local validation: Not run. A local checkout attempt failed because this execution environment could not resolve github.com; the full repository could not be cloned to run Ruff, mypy or pytest locally. Remote CI is the validation gate.
 - Spend: $0. No provider calls, top-ups, deployments or billable actions.
