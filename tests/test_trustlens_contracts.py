@@ -216,14 +216,19 @@ def test_openapi_contract_matches_exporter_and_covers_core_endpoints() -> None:
     required = {
         "/v1/trustlens/health",
         "/v1/trustlens/detectors",
+        "/v1/trustlens/adapters",
         "/v1/trustlens/cases",
         "/v1/trustlens/cases/{case_id}",
         "/v1/trustlens/cases/{case_id}/artifacts",
         "/v1/trustlens/cases/{case_id}/analyze",
         "/v1/trustlens/cases/{case_id}/status",
+        "/v1/trustlens/cases/{case_id}/stream",
         "/v1/trustlens/cases/{case_id}/evidence",
         "/v1/trustlens/cases/{case_id}/graph",
         "/v1/trustlens/cases/{case_id}/report",
         "/v1/trustlens/cases/{case_id}/reviews",
+        "/v1/trustlens/mcp/tools",
+        "/v1/trustlens/webhooks/subscriptions",
+        "/v1/trustlens/webhooks/inbound/{source}",
     }
     assert required.issubset(paths)

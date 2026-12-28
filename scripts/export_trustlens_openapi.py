@@ -1,5 +1,9 @@
 """Export the frozen TL-001 OpenAPI 3.1 contract for /v1/trustlens/*.
 
+Includes streaming (SSE / NDJSON), MCP tool manifest, inbound/outbound webhooks,
+and active adapter discovery endpoints so backend and React/voice clients can
+build in parallel against one contract.
+
 Usage:
     python scripts/export_trustlens_openapi.py
     python scripts/export_trustlens_openapi.py --check
@@ -13,9 +17,17 @@ import sys
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import APIRouter, FastAPI, Query
+from fastapi import APIRouter, FastAPI, Header, Query
 from fastapi.responses import Response
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
+from easingai_core.types import (
+    AdapterDescriptor,
+    McpToolSpec,
+    StreamEvent,
+    WebhookEnvelope,
+    WebhookSubscription,
+)
 from trustlens.models import (
     Artifact,
     ArtifactIngestRequest,
@@ -40,21 +52,49 @@ DEFAULT_OUTPUT = (
 )
 
 
+class WebhookSubscriptionCreateRequest(BaseModel):
+    target_url: HttpUrl
+    event_types: list[str] = Field(min_length=1)
+    secret_ref: str | None = Field(default=None, max_length=256)
+
+
+class WebhookSubscriptionListResponse(BaseModel):
+    total: int = Field(ge=0)
+    items: list[WebhookSubscription] = Field(default_factory=list)
+
+
+class WebhookAcceptedResponse(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    accepted: bool = True
+    event_id: str
+    status: str = "queued"
+
+
+class McpToolListResponse(BaseModel):
+    total: int = Field(ge=0)
+    items: list[McpToolSpec] = Field(default_factory=list)
+
+
+class AdapterListResponse(BaseModel):
+    total: int = Field(ge=0)
+    items: list[AdapterDescriptor] = Field(default_factory=list)
+
+
 def build_contract_app() -> FastAPI:
     """Build a schema-only FastAPI app defining the /v1/trustlens/* contract."""
     app = FastAPI(
         title="EasingAI TrustLens API",
-        version="0.1.0",
+        version="0.2.0",
         description=(
             "Contract-first OpenAPI 3.1 specification for EasingAI TrustLens "
-            "(multimodal digital threat intelligence). Frozen in TL-001 so backend "
-            "(TL-002..TL-010) and React dashboard (TL-012..TL-015) work proceeds in parallel. "
-            "All optional/unknown fields preserve null instead of fabricating defaults."
+            "(multimodal digital threat intelligence). Supports streaming-first SSE/NDJSON "
+            "updates, MCP tool discovery, HMAC-signed inbound/outbound webhooks, and "
+            "swappable hexagonal adapters. All optional/unknown fields preserve null."
         ),
         openapi_tags=[
             {
                 "name": "trustlens-health",
-                "description": "Module readiness and detector availability",
+                "description": "Module readiness, detectors, and active adapter descriptors",
             },
             {
                 "name": "trustlens-cases",
@@ -62,7 +102,7 @@ def build_contract_app() -> FastAPI:
             },
             {
                 "name": "trustlens-analysis",
-                "description": "Pipeline status, evidence, and correlation graph",
+                "description": "Pipeline status, SSE streaming, evidence, and correlation graph",
             },
             {
                 "name": "trustlens-reports",
@@ -71,6 +111,10 @@ def build_contract_app() -> FastAPI:
             {
                 "name": "trustlens-reviews",
                 "description": "Human-in-the-loop review and append-only audit trail",
+            },
+            {
+                "name": "trustlens-connectivity",
+                "description": "MCP tool manifest and HMAC-SHA256 inbound/outbound webhooks",
             },
         ],
     )
@@ -84,8 +128,15 @@ def build_contract_app() -> FastAPI:
     async def list_detectors() -> DetectorListResponse:
         raise NotImplementedError
 
+    @router.get("/adapters", response_model=AdapterListResponse, tags=["trustlens-health"])
+    async def list_adapters() -> AdapterListResponse:
+        raise NotImplementedError
+
     @router.post("/cases", response_model=ThreatCase, status_code=201, tags=["trustlens-cases"])
-    async def create_case(payload: CreateCaseRequest) -> ThreatCase:
+    async def create_case(
+        payload: CreateCaseRequest,
+        idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+    ) -> ThreatCase:
         raise NotImplementedError
 
     @router.get("/cases", response_model=CaseListResponse, tags=["trustlens-cases"])
@@ -108,7 +159,11 @@ def build_contract_app() -> FastAPI:
         status_code=201,
         tags=["trustlens-cases"],
     )
-    async def ingest_artifact(case_id: str, payload: ArtifactIngestRequest) -> Artifact:
+    async def ingest_artifact(
+        case_id: str,
+        payload: ArtifactIngestRequest,
+        idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+    ) -> Artifact:
         raise NotImplementedError
 
     @router.post(
@@ -117,7 +172,10 @@ def build_contract_app() -> FastAPI:
         status_code=202,
         tags=["trustlens-analysis"],
     )
-    async def analyze_case(case_id: str) -> CaseStatusResponse:
+    async def analyze_case(
+        case_id: str,
+        idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+    ) -> CaseStatusResponse:
         raise NotImplementedError
 
     @router.get(
@@ -126,6 +184,28 @@ def build_contract_app() -> FastAPI:
         tags=["trustlens-analysis"],
     )
     async def get_case_status(case_id: str) -> CaseStatusResponse:
+        raise NotImplementedError
+
+    @router.get(
+        "/cases/{case_id}/stream",
+        response_model=StreamEvent,
+        responses={
+            200: {
+                "description": "Server-Sent Events (SSE) stream of StreamEvent frames.",
+                "content": {
+                    "text/event-stream": {"schema": {"type": "string"}},
+                    "application/x-ndjson": {
+                        "schema": {"$ref": "#/components/schemas/StreamEvent"}
+                    },
+                },
+            }
+        },
+        tags=["trustlens-analysis"],
+    )
+    async def stream_case_events(
+        case_id: str,
+        last_event_id: Annotated[str | None, Header(alias="Last-Event-ID")] = None,
+    ) -> StreamEvent:
         raise NotImplementedError
 
     @router.get(
@@ -165,7 +245,11 @@ def build_contract_app() -> FastAPI:
         status_code=201,
         tags=["trustlens-reviews"],
     )
-    async def submit_review(case_id: str, payload: ReviewSubmitRequest) -> ReviewDecision:
+    async def submit_review(
+        case_id: str,
+        payload: ReviewSubmitRequest,
+        idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+    ) -> ReviewDecision:
         raise NotImplementedError
 
     @router.get(
@@ -177,6 +261,50 @@ def build_contract_app() -> FastAPI:
         case_id: str,
         limit: int = Query(default=50, ge=1, le=200),
     ) -> ReviewHistoryResponse:
+        raise NotImplementedError
+
+    @router.get(
+        "/mcp/tools",
+        response_model=McpToolListResponse,
+        tags=["trustlens-connectivity"],
+    )
+    async def list_mcp_tools() -> McpToolListResponse:
+        raise NotImplementedError
+
+    @router.post(
+        "/webhooks/subscriptions",
+        response_model=WebhookSubscription,
+        status_code=201,
+        tags=["trustlens-connectivity"],
+    )
+    async def create_webhook_subscription(
+        payload: WebhookSubscriptionCreateRequest,
+        idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+    ) -> WebhookSubscription:
+        raise NotImplementedError
+
+    @router.get(
+        "/webhooks/subscriptions",
+        response_model=WebhookSubscriptionListResponse,
+        tags=["trustlens-connectivity"],
+    )
+    async def list_webhook_subscriptions() -> WebhookSubscriptionListResponse:
+        raise NotImplementedError
+
+    @router.post(
+        "/webhooks/inbound/{source}",
+        response_model=WebhookAcceptedResponse,
+        status_code=202,
+        tags=["trustlens-connectivity"],
+    )
+    async def receive_inbound_webhook(
+        source: str,
+        payload: WebhookEnvelope,
+        x_easingai_signature_256: Annotated[
+            str | None, Header(alias="X-EasingAI-Signature-256")
+        ] = None,
+        x_easingai_timestamp: Annotated[str | None, Header(alias="X-EasingAI-Timestamp")] = None,
+    ) -> WebhookAcceptedResponse:
         raise NotImplementedError
 
     app.include_router(router)
