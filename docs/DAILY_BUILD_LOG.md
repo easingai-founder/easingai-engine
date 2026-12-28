@@ -274,3 +274,15 @@ Spend policy: hard USD $0. No paid provider calls, browser-agent runs, deep rese
 - Validation (local `.venv`, Python 3.12.16): `ruff check .` passed; `mypy src` passed (20 source files); `python scripts/check_secrets.py` passed; `pytest -v` passed (**68 passed, 1 warning**).
 - Spend: $0. Zero external provider calls, zero secrets committed.
 - Remaining external blockers tracked in M1/M5: **EDIF-002** (AIsa/TinyFish live credentials) and **EDIF-006** frontend mapper (Lovable Opportunity Command Center schema).
+
+
+## 2026-12-28 — Validate operator-managed source trust domain configuration
+
+- Implemented: Hardened `_parse_domain_list()` to accept normalized DNS hostnames only and reject URL schemes, paths, ports, wildcards, single-label hosts, underscores, and invalid label boundaries. Empty comma-separated entries remain harmless; case, leading `www.`, and trailing dots are normalized.
+- Tests: Added `tests/test_config.py` with normalization, malformed-host rejection and empty-entry fixtures.
+- Changed: `src/edif/config.py`, `tests/test_config.py`, and this build log.
+- Commits: Implementation and fixture tests are recorded in the branch history; see [development branch](https://github.com/easingai-founder/easingai-engine/tree/fix/validate-trust-domain-config).
+- Validation: No local checkout is available in this execution environment. Ruff, mypy and pytest have not been run for this change; no CI result is claimed. A pull request is required to trigger the repository's pull-request quality workflow.
+- Spend: $0. No provider requests, top-ups, deployments or billable actions.
+- Blockers: The former `roadmap/edif-signal-radar` branch no longer exists because PR #8 was merged on 2026-12-27. PR #8 is closed/merged, not draft; this historical state cannot be changed without rewriting repository history, which was not attempted. AIsa remains without authenticated read-only access; the Opportunity Command Center frontend still requires its Lovable source/schema.
+- Next action: Open a new PR from `fix/validate-trust-domain-config` and require full CI (Ruff, mypy, secret scan, pytest) before acceptance.
