@@ -51,5 +51,5 @@ Build **EDIF** (EasingAI Data Intelligence Framework), a provider-agnostic data 
 - [Daily build log](docs/DAILY_BUILD_LOG.md)
 
 ## Product Track: EasingAI TrustLens
-- [TrustLens Backend Roadmap (`docs/TRUSTLENS_ROADMAP.md`)](docs/TRUSTLENS_ROADMAP.md) — multimodal threat intelligence engine (`TL-M0`–`TL-M3`, `TL-M5`), issues [TL-001 (#10)](https://github.com/easingai-founder/easingai-engine/issues/10)–[TL-011 (#20)](https://github.com/easingai-founder/easingai-engine/issues/20).
-- Companion dashboard issues (`TL-012`–`TL-016`) are tracked in `easingai-founder/easingai` (`TL-M4`, `TL-M5`).
+- [TrustLens Backend Roadmap (`docs/TRUSTLENS_ROADMAP.md`)](docs/TRUSTLENS_ROADMAP.md) — multimodal threat intelligence engine (`TL-M0`–`TL-M3`, `TL-M5`), issues [TL-001 (#10)](https://github.com/easingai-founder/easingai-engine/issues/10)–[TL-011 (#20)](https://github.com/easingai-founder/easingai-engine/issues/20) and Meta API / financial scam pack [TL-017 (#23)](https://github.com/easingai-founder/easingai-engine/issues/23)–[TL-019 (#25)](https://github.com/easingai-founder/easingai-engine/issues/25).
+- Companion dashboard issues (`TL-012`–`TL-016`, `TL-020`) are tracked in `easingai-founder/easingai` (`TL-M4`, `TL-M5`).
