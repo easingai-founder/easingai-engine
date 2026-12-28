@@ -2,16 +2,27 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 
 
+_DOMAIN_LABEL = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+
+
 def _parse_domain_list(raw: str) -> frozenset[str]:
-    """Parse a comma-separated list of domains into normalized lowercase hostnames."""
+    """Parse comma-separated DNS hostnames; reject URLs and malformed entries."""
     domains: set[str] = set()
     for part in raw.split(","):
-        cleaned = part.strip().casefold().strip(".").removeprefix("www.")
-        if cleaned:
-            domains.add(cleaned)
+        cleaned = part.strip().casefold().rstrip(".").removeprefix("www.")
+        if not cleaned:
+            continue
+        if (
+            len(cleaned) > 253
+            or "." not in cleaned
+            or any(not _DOMAIN_LABEL.fullmatch(label) for label in cleaned.split("."))
+        ):
+            raise ValueError(f"Invalid trusted source domain: {part.strip()!r}")
+        domains.add(cleaned)
     return frozenset(domains)
 
 
