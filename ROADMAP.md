@@ -49,3 +49,7 @@ Build **EDIF** (EasingAI Data Intelligence Framework), a provider-agnostic data 
 - [#7 CI, security and operations](https://github.com/easingai-founder/easingai-engine/issues/7)
 - [Vendor & zero-cost tool scorecard](docs/VENDOR_SCORECARD.md)
 - [Daily build log](docs/DAILY_BUILD_LOG.md)
+
+## Product Track: EasingAI TrustLens
+- [TrustLens Backend Roadmap (`docs/TRUSTLENS_ROADMAP.md`)](docs/TRUSTLENS_ROADMAP.md) — multimodal threat intelligence engine (`TL-M0`–`TL-M3`, `TL-M5`), issues [TL-001 (#10)](https://github.com/easingai-founder/easingai-engine/issues/10)–[TL-011 (#20)](https://github.com/easingai-founder/easingai-engine/issues/20).
+- Companion dashboard issues (`TL-012`–`TL-016`) are tracked in `easingai-founder/easingai` (`TL-M4`, `TL-M5`).
