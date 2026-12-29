@@ -274,3 +274,16 @@ Spend policy: hard USD $0. No paid provider calls, browser-agent runs, deep rese
 - Validation (local `.venv`, Python 3.12.16): `ruff check .` passed; `mypy src` passed (20 source files); `python scripts/check_secrets.py` passed; `pytest -v` passed (**68 passed, 1 warning**).
 - Spend: $0. Zero external provider calls, zero secrets committed.
 - Remaining external blockers tracked in M1/M5: **EDIF-002** (AIsa/TinyFish live credentials) and **EDIF-006** frontend mapper (Lovable Opportunity Command Center schema).
+
+
+## 2026-12-29 — Strict trust-domain configuration validation
+
+- Completed: Hardened `_parse_domain_list()` so operator trust allowlists accept DNS hostnames only. Inputs are case-normalized, leading `www.` and trailing dots are canonicalized, and URL schemes, paths, ports, wildcard hosts, single-label names, malformed labels and IP literals are rejected rather than silently trusted.
+- Tests: Added parametrized fixture cases for empty input, normalization, parent/subdomain entries and invalid URL/hostname forms in `tests/test_config_domains.py`.
+- Changed: `src/edif/config.py`, `tests/test_config_domains.py`, and this log.
+- Commits: See the PR and commit links recorded after the GitHub write completes.
+- Validation: No local checkout is available in this run; local Ruff, mypy and pytest were not run. GitHub Actions is the validation gate and must pass on the final PR head.
+- Spend: $0. No provider calls, top-ups, deployments or billable actions.
+- Blockers: Lovable Command Center source/schema is still unavailable; AIsa authenticated read-only balance/usage access is unavailable. Existing branch `fix/validate-trust-domain-config` already contains related validation work, but no open PR was found for it; this change is isolated on a fresh branch from current `main` to avoid assuming that prior branch is integrated.
+- PR #8 was not modified; no issues were closed.
+- Next action: Verify Ruff, mypy and pytest on this PR head; reconcile the older trust-domain branch after review to avoid parallel implementations.
