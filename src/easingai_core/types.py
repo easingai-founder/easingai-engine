@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
 
 SCHEMA_VERSION = "1.0"
 
@@ -294,6 +294,14 @@ class GraphNode(BaseModel):
     valid_from: datetime | None = None
     valid_to: datetime | None = None
 
+    @model_validator(mode="after")
+    def validate_validity_window(self) -> GraphNode:
+        """Reject an inverted or zero-length validity interval."""
+        if self.valid_from is not None and self.valid_to is not None:
+            if self.valid_to <= self.valid_from:
+                raise ValueError("valid_to must be later than valid_from")
+        return self
+
 
 class GraphEdge(BaseModel):
     """Bi-temporal directed relationship preserving evidence lineage."""
@@ -310,6 +318,14 @@ class GraphEdge(BaseModel):
     valid_from: datetime | None = None
     valid_to: datetime | None = None
     evidence_ids: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_validity_window(self) -> GraphEdge:
+        """Reject an inverted or zero-length relationship validity interval."""
+        if self.valid_from is not None and self.valid_to is not None:
+            if self.valid_to <= self.valid_from:
+                raise ValueError("valid_to must be later than valid_from")
+        return self
 
 
 class HybridSearchQuery(BaseModel):
