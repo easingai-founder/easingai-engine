@@ -267,3 +267,44 @@ def test_graph_hybrid_rag_and_tiered_ingestion_models() -> None:
     assert chunk.parent_chunk_id is None
     assert upload.modality == "video"
     assert IngestTier.TIER_1_CPU_FAST.value == "tier_1_cpu_fast"
+
+
+@pytest.mark.parametrize("model_kind", ["node", "edge"])
+@pytest.mark.parametrize(
+    ("valid_from", "valid_to"),
+    [
+        (datetime(2026, 1, 2, tzinfo=UTC), datetime(2026, 1, 1, tzinfo=UTC)),
+        (datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 1, 1, tzinfo=UTC)),
+    ],
+)
+def test_graph_validity_windows_reject_inverted_or_empty_intervals(
+    model_kind: str, valid_from: datetime, valid_to: datetime
+) -> None:
+    values = {"valid_from": valid_from, "valid_to": valid_to}
+    with pytest.raises(ValueError, match="valid_to must be later than valid_from"):
+        if model_kind == "node":
+            GraphNode(node_id="domain:example.invalid", labels=["Domain"], **values)
+        else:
+            GraphEdge(
+                edge_id="edge-invalid",
+                relation="APPEARS_IN",
+                source_id="domain:example.invalid",
+                target_id="case:case-1",
+                **values,
+            )
+
+
+def test_graph_validity_window_allows_open_ended_and_positive_intervals() -> None:
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    end = datetime(2026, 1, 2, tzinfo=UTC)
+    open_node = GraphNode(node_id="domain:open.invalid", labels=["Domain"], valid_from=start)
+    closed_edge = GraphEdge(
+        edge_id="edge-valid",
+        relation="APPEARS_IN",
+        source_id="domain:open.invalid",
+        target_id="case:case-1",
+        valid_from=start,
+        valid_to=end,
+    )
+    assert open_node.valid_to is None
+    assert closed_edge.valid_to == end
