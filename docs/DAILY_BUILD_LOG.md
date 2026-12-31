@@ -274,3 +274,16 @@ Spend policy: hard USD $0. No paid provider calls, browser-agent runs, deep rese
 - Validation (local `.venv`, Python 3.12.16): `ruff check .` passed; `mypy src` passed (20 source files); `python scripts/check_secrets.py` passed; `pytest -v` passed (**68 passed, 1 warning**).
 - Spend: $0. Zero external provider calls, zero secrets committed.
 - Remaining external blockers tracked in M1/M5: **EDIF-002** (AIsa/TinyFish live credentials) and **EDIF-006** frontend mapper (Lovable Opportunity Command Center schema).
+
+
+## 2026-12-31 — Add fail-closed DNS preflight to EDIF source intake
+
+- Completed: The /v1/fetch route resolves hostname destinations before provider selection and rejects any DNS answer that is not a globally routable IP. Resolution failures and empty/invalid answer sets fail closed. Direct IP literals use the same public-address classification.
+- Tests: Added fixture-based API regressions for loopback, RFC1918, link-local metadata, IPv6 loopback, IPv6 ULA, mixed public/private DNS answers, and DNS resolution failure. Tests mock the resolver; no external network/provider requests are made.
+- Changed: src/edif/api.py, tests/test_api.py, and this build log.
+- Base: New branch starts from current main at da9fc31d57384eeba18d896e9549e52b990719e6.
+- CI: Link a workflow run only after GitHub Actions reports one for the final log-bearing commit. No local checkout is available in this execution environment, so Ruff, mypy and pytest were not run locally.
+- Security limitation: DNS preflight reduces exposure to hostnames resolving to private addresses but does not eliminate DNS-rebinding TOCTOU or redirect-hop risks if a downstream provider resolves/follows redirects independently. Those require provider-side address pinning and per-redirect validation; this change does not claim full SSRF completion.
+- Spend: $0. Fixture-only tests; no external provider calls, top-ups, deployments or paid actions.
+- Blockers: Provider-side pinned DNS/redirect validation remains outstanding. AIsa balance/usage still requires authenticated read-only access; Opportunity Command Center frontend mapping still requires the Lovable source/schema. PR #8 is already merged historically and was not modified; PR #9 and #27 remain draft, and no issues were closed.
+- Next action: Add provider-side redirect-hop validation/pinning tests before treating TL-003 SSRF acceptance criteria as complete.
