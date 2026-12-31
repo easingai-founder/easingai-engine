@@ -7,6 +7,7 @@ import ipaddress
 import logging
 import os
 import re
+import socket
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -67,6 +68,41 @@ class FitScoreRequest(BaseModel):
 class FitScoreResponse(BaseModel):
     total: int
     assessments: list[FitAssessment]
+
+
+async def _validate_public_destination(host: str, port: int) -> None:
+    """Reject hostnames that resolve to any non-global address.
+
+    This preflight cannot eliminate DNS-rebinding TOCTOU or redirect risks;
+    the downstream provider must pin/revalidate destinations independently.
+    """
+    try:
+        literal = ipaddress.ip_address(host)
+    except ValueError:
+        try:
+            loop = asyncio.get_running_loop()
+            records = await loop.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+        except OSError as exc:
+            raise HTTPException(
+                status_code=400, detail="Hostname could not be safely resolved"
+            ) from exc
+        addresses = {record[4][0] for record in records}
+    else:
+        addresses = {str(literal)}
+
+    if not addresses:
+        raise HTTPException(status_code=400, detail="Hostname returned no addresses")
+    for raw_address in addresses:
+        try:
+            address = ipaddress.ip_address(raw_address)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=400, detail="Hostname returned an invalid address"
+            ) from exc
+        if not address.is_global:
+            raise HTTPException(
+                status_code=400, detail="Hostname resolves to a non-public IP address"
+            )
 
 
 def _build_trust_policy(cfg: Settings) -> TrustPolicy:
@@ -276,12 +312,9 @@ async def fetch_sources(payload: FetchRequest, http_request: Request) -> FetchRe
             raise HTTPException(status_code=400, detail="A valid hostname is required")
         if host == "localhost" or host.endswith((".localhost", ".local", ".internal", ".test")):
             raise HTTPException(status_code=400, detail="Local and internal hosts are not allowed")
-        try:
-            address = ipaddress.ip_address(host)
-        except ValueError:
-            address = None
-        if address is not None and not address.is_global:
-            raise HTTPException(status_code=400, detail="Non-public IP addresses are not allowed")
+        await _validate_public_destination(
+            host, url.port or (443 if url.scheme == "https" else 80)
+        )
 
     provider_id = "unselected"
     started = time.perf_counter()
