@@ -274,3 +274,16 @@ Spend policy: hard USD $0. No paid provider calls, browser-agent runs, deep rese
 - Validation (local `.venv`, Python 3.12.16): `ruff check .` passed; `mypy src` passed (20 source files); `python scripts/check_secrets.py` passed; `pytest -v` passed (**68 passed, 1 warning**).
 - Spend: $0. Zero external provider calls, zero secrets committed.
 - Remaining external blockers tracked in M1/M5: **EDIF-002** (AIsa/TinyFish live credentials) and **EDIF-006** frontend mapper (Lovable Opportunity Command Center schema).
+
+
+## 2027-01-01 — TL-019 offline financial-scam indicator baseline
+
+- Inspection: Checked repository metadata (default branch `main`), recent PRs/issues, PR #30 and current EDIF API/test sources before selecting work. TL-019 (#25) is open and its planned `src/trustlens/detectors/financial_scam.py` file did not exist on `main`; no existing detector implementation was duplicated. PR #8 is historical/merged; no PR or issue state was changed.
+- Implementation: Added a dependency-free, deterministic text rule pack for guaranteed/unrealistic returns, off-platform Telegram/WhatsApp or APK funnels, urgency/advance-fee language, and personal-account/gift-card/crypto payment routing. Every finding carries exact zero-based source-text offsets and matched text. Output includes a tailored consumer verification checklist and explicit non-determination / human-review disclaimer.
+- Tests: Added offline parametrized scam and benign education/disclaimer fixtures, exact-span assertions, deterministic multi-rule ordering/checklist coverage, and input validation.
+- Changed: `src/trustlens/detectors/financial_scam.py`, `tests/test_financial_scam.py`, and this log.
+- Commits: [detector implementation](https://github.com/easingai-founder/easingai-engine/commit/afbabbe540e838e56d6fc6e79a8fe8e71435b0de); [fixture tests](https://github.com/easingai-founder/easingai-engine/commit/a244cbaa4b8c1b35539c15aea87fa6c9276a4a13).
+- CI: Pending workflow evidence for the final log-bearing commit. No local checkout was available through this run, so Ruff, mypy and pytest were not executed locally; do not treat the fixtures as passed until CI reports results.
+- Spend: $0. No external provider calls, top-ups, deployments or billable actions.
+- Blockers: Official regulator/broker registry verification is not implemented; all regulatory/registration claims must remain unverified until an official registry adapter is connected. OCR bounding-box and audio/video timestamp anchors require upstream modality extractors. Meta/Instagram credentials are not needed for this offline text baseline and were not used. AIsa authenticated balance/usage was not available in this run.
+- Next action: Add explicit regulator/registration claim extraction with an `unverified_claim` state and exact text spans, then test that self-declared IDs are never represented as verified.
