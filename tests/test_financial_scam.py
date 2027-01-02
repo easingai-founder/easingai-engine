@@ -1,4 +1,4 @@
-"""Offline fixtures for the TL-019 financial-scam rule pack."""
+"""Offline fixtures for TL-019 financial-scam and registration-claim extraction."""
 import pytest
 
 from trustlens.detectors.financial_scam import analyze_financial_text
@@ -36,6 +36,35 @@ def test_suspicious_financial_claims_are_flagged_with_exact_spans(
 )
 def test_benign_education_and_disclaimers_do_not_trigger_rules(text: str) -> None:
     assert analyze_financial_text(text).findings == ()
+
+
+@pytest.mark.parametrize(
+    ("text", "regulator", "identifier"),
+    [
+        ("SEBI registration no. INZ000123456", "SEBI", "INZ000123456"),
+        ("RBI registered no. NBFC-1234", "RBI", "NBFC-1234"),
+        ("FCA FRN 123456", "FCA", "123456"),
+        ("SEC CRD 1234567", "SEC", "1234567"),
+    ],
+)
+def test_regulatory_identifiers_are_extracted_but_never_verified(
+    text: str, regulator: str, identifier: str
+) -> None:
+    result = analyze_financial_text(text)
+    assert len(result.regulatory_claims) == 1
+    claim = result.regulatory_claims[0]
+    assert claim.regulator == regulator
+    assert claim.identifier == identifier
+    assert claim.status == "unverified_claim"
+    assert text[claim.start_char : claim.end_char] == claim.matched_text
+    assert "official register" in result.checklist[-1]
+
+
+def test_regulatory_claim_without_registry_adapter_is_not_verified() -> None:
+    text = "Our broker is SEBI registration no. INZ000123456."
+    claim = analyze_financial_text(text).regulatory_claims[0]
+    assert claim.status != "verified"
+    assert claim.status == "unverified_claim"
 
 
 def test_multiple_rules_are_deterministic_and_checklist_is_deduplicated() -> None:
