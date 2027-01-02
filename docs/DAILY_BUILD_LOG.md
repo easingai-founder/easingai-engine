@@ -276,6 +276,19 @@ Spend policy: hard USD $0. No paid provider calls, browser-agent runs, deep rese
 - Remaining external blockers tracked in M1/M5: **EDIF-002** (AIsa/TinyFish live credentials) and **EDIF-006** frontend mapper (Lovable Opportunity Command Center schema).
 
 
+## 2026-12-30 — Graph validity interval contract hardening
+
+- Inspected current repository branches, open PRs #9, #27, #28 and #29, open issue backlog, current main base and relevant GraphRAG/cost-tier source/tests before selecting this independent task. PRs #9 and #27 duplicate trust-domain work and have documented failing CI; no duplicate trust-domain patch was started. PR #29's CI run [52443852047](https://github.com/easingai-founder/easingai-engine/actions/runs/52443852047) completed successfully.
+- Implemented: GraphNode and GraphEdge now reject zero-length and inverted validity intervals (valid_to <= valid_from) while retaining open-ended intervals when valid_to is omitted. This prevents invalid bi-temporal facts from entering future graph persistence/retrieval.
+- Tests: Added parametrized fixture coverage for both graph model types, equal and inverted timestamps, and valid open-ended/positive intervals in tests/test_cost_tier_routing.py.
+- Changed: src/easingai_core/types.py, tests/test_cost_tier_routing.py, and this log.
+- Commits: [implementation 20ff987](https://github.com/easingai-founder/easingai-engine/commit/20ff9871158c417a394016f2f3489297178d8660); [fixture tests 73b8679](https://github.com/easingai-founder/easingai-engine/commit/73b86798035d294173d3e12b22c00959c2b4a1ef).
+- CI: Pending workflow evidence for the final log-bearing commit; no local test execution was available through this run. Do not treat the tests as passing until the PR workflow completes.
+- Spend: $0. No provider calls, paid operations, top-ups, deployments or external data acquisition.
+- Blockers: Lovable Command Center source/schema and authenticated AIsa read-only balance/usage access remain unavailable. Trust-domain PRs #9/#27 remain duplicated and CI-failing; preserve both states and reconcile in review rather than closing either automatically. PR #8 is already merged historically; no attempt was made to rewrite its state. No issues were closed.
+- Next action: Verify full Ruff, mypy and pytest CI on the final PR #28 head, then continue graph tenant-isolation contract tests.
+
+
 ## 2027-01-01 — TL-019 offline financial-scam indicator baseline
 
 - Inspection: Checked repository metadata (default branch `main`), recent PRs/issues, PR #30 and current EDIF API/test sources before selecting work. TL-019 (#25) is open and its planned `src/trustlens/detectors/financial_scam.py` file did not exist on `main`; no existing detector implementation was duplicated. PR #8 is historical/merged; no PR or issue state was changed.
