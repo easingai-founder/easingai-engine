@@ -70,6 +70,13 @@ class FitScoreResponse(BaseModel):
     assessments: list[FitAssessment]
 
 
+async def _resolve_host_addresses(host: str, port: int) -> set[str]:
+    """Resolve a hostname to raw IP strings via the running event loop."""
+    loop = asyncio.get_running_loop()
+    records = await loop.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    return {str(record[4][0]) for record in records}
+
+
 async def _validate_public_destination(host: str, port: int) -> None:
     """Reject hostnames that resolve to any non-global address.
 
@@ -80,13 +87,11 @@ async def _validate_public_destination(host: str, port: int) -> None:
         literal = ipaddress.ip_address(host)
     except ValueError:
         try:
-            loop = asyncio.get_running_loop()
-            records = await loop.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+            addresses = await _resolve_host_addresses(host, port)
         except OSError as exc:
             raise HTTPException(
                 status_code=400, detail="Hostname could not be safely resolved"
             ) from exc
-        addresses = {record[4][0] for record in records}
     else:
         addresses = {str(literal)}
 

@@ -345,16 +345,15 @@ def test_invalid_request_id_is_replaced_with_safe_generated_id() -> None:
 
 @pytest.mark.parametrize(
     "resolved_address",
-    ["127.0.0.1", "10.20.30.40", "169.254.169.254", "::1", "fc00::1"],
+    ["127.0.0.1", "10.20.30.40", "169.254.169.254", "::1", "fc00::1", "::ffff:127.0.0.1"],
 )
 def test_fetch_rejects_dns_results_that_are_not_public(monkeypatch, resolved_address: str) -> None:
     import edif.api as api
 
-    class FakeLoop:
-        async def getaddrinfo(self, host, port, *, type):
-            return [(0, type, 0, "", (resolved_address, port))]
+    async def fake_resolve(host: str, port: int) -> set[str]:
+        return {resolved_address}
 
-    monkeypatch.setattr(api.asyncio, "get_running_loop", lambda: FakeLoop())
+    monkeypatch.setattr(api, "_resolve_host_addresses", fake_resolve)
     with TestClient(app) as client:
         response = client.post("/v1/fetch", json={"urls": ["https://fixture.example/source"]})
     assert response.status_code == 400
@@ -364,14 +363,10 @@ def test_fetch_rejects_dns_results_that_are_not_public(monkeypatch, resolved_add
 def test_fetch_rejects_mixed_public_and_private_dns_results(monkeypatch) -> None:
     import edif.api as api
 
-    class FakeLoop:
-        async def getaddrinfo(self, host, port, *, type):
-            return [
-                (0, type, 0, "", ("93.184.216.34", port)),
-                (0, type, 0, "", ("192.168.1.20", port)),
-            ]
+    async def fake_resolve(host: str, port: int) -> set[str]:
+        return {"93.184.216.34", "192.168.1.20"}
 
-    monkeypatch.setattr(api.asyncio, "get_running_loop", lambda: FakeLoop())
+    monkeypatch.setattr(api, "_resolve_host_addresses", fake_resolve)
     with TestClient(app) as client:
         response = client.post("/v1/fetch", json={"urls": ["https://fixture.example/source"]})
     assert response.status_code == 400
@@ -380,11 +375,10 @@ def test_fetch_rejects_mixed_public_and_private_dns_results(monkeypatch) -> None
 def test_fetch_fails_closed_when_dns_resolution_fails(monkeypatch) -> None:
     import edif.api as api
 
-    class FakeLoop:
-        async def getaddrinfo(self, host, port, *, type):
-            raise OSError("fixture DNS failure")
+    async def fake_resolve(host: str, port: int) -> set[str]:
+        raise OSError("fixture DNS failure")
 
-    monkeypatch.setattr(api.asyncio, "get_running_loop", lambda: FakeLoop())
+    monkeypatch.setattr(api, "_resolve_host_addresses", fake_resolve)
     with TestClient(app) as client:
         response = client.post("/v1/fetch", json={"urls": ["https://fixture.example/source"]})
     assert response.status_code == 400
