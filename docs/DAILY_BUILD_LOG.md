@@ -299,3 +299,5 @@ Spend policy: hard USD $0. No paid provider calls, browser-agent runs, deep rese
 - Spend: $0. No provider calls, paid actions, top-ups or deployments.
 - Blockers: Official registry lookups still require an approved source/API and verification contract; OCR and media time anchors require upstream modality extractors. AIsa authenticated read-only account access was unavailable. No issue was closed and PR #8 was not changed.
 - Next action: Verify CI on the final commit; then add benign/ambiguous fake-authority and lookalike-entity fixtures before designing any official-registry adapter.
+
+- Follow-up refinement: Expanded the SEBI/RBI registration extractor to accept both explicit `registration no.` and `registered no.` wording. [Correction commit](https://github.com/easingai-founder/easingai-engine/commit/db2ee462fae7b5e5249981357a32718f27b9e67c). Final code head: `db2ee462fae7b5e5249981357a32718f27b9e67c`.
