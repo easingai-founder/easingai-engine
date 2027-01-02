@@ -62,6 +62,12 @@ src/
 | **TL-M2: Multimodal Detectors** | Text/URL & IOCs, financial scam pack, image forensics & OCR, audio deepfake indicators & STT, video keyframe/A-V, official Meta Ad Library & IG Graph adapters | [TL-004 (#13)](https://github.com/easingai-founder/easingai-engine/issues/13), [TL-005 (#14)](https://github.com/easingai-founder/easingai-engine/issues/14), [TL-006 (#15)](https://github.com/easingai-founder/easingai-engine/issues/15), [TL-007 (#16)](https://github.com/easingai-founder/easingai-engine/issues/16), [TL-017 (#23)](https://github.com/easingai-founder/easingai-engine/issues/23), [TL-018 (#24)](https://github.com/easingai-founder/easingai-engine/issues/24), [TL-019 (#25)](https://github.com/easingai-founder/easingai-engine/issues/25) |
 | **TL-M3: Correlation, Explainability & HITL** | Cross-modal correlation, explainable scoring & abstention, bounded orchestrator & reports, review API & audit trail | [TL-008 (#17)](https://github.com/easingai-founder/easingai-engine/issues/17), [TL-009 (#18)](https://github.com/easingai-founder/easingai-engine/issues/18), [TL-010 (#19)](https://github.com/easingai-founder/easingai-engine/issues/19) |
 | **TL-M5: Evaluation & Demo Readiness** | Reproducible benchmarks, adversarial security tests, model cards & Responsible AI docs | [TL-011 (#20)](https://github.com/easingai-founder/easingai-engine/issues/20) |
+| **TL-M6: Productization & GA Readiness** | Multi-tenant RBAC/Auth, DPDP/GDPR artifact TTL & deletion, SLOs & alerting, override-to-eval regression loop, official SEBI/RBI/FCA/SEC registry adapters, release automation & IaC | Planned (post-`TL-M5` backlog) |
+
+### Active Progress Snapshot (2027-01-02)
+- **Merged:** `TL-001` architecture & OpenAPI (`#22`), Meta strategy (`#26`), ADR-0010 / 23 ports / cost tiers (`#28`), CI hygiene & roadmap contract gate (`#29`), `/v1/fetch` fail-closed DNS preflight (`#30`), `TL-019` offline financial scam pack + unverified regulatory claims (`#31`).
+- **In review:** `#32` (`TL-003` modular detector registry + `source_platform`/`external_id`/`coverage_scope`/`unverified_claim` contract alignment).
+- **Next P0 queue:** `TL-002` (SQLite evidence store & SHA-256 ledger) -> `TL-003` redirect-pinning URL guard -> `TL-004` (phishing URL/text & IOC detector) -> `TL-008` + `TL-010` minimal vertical slice alongside `easingai` `TL-012`.
 
 ## Companion Frontend Issues (`easingai-founder/easingai`)
 - [TL-012 (#2)](https://github.com/easingai-founder/easingai/issues/2) — React/Vite/TS/Tailwind scaffold & typed client (`TL-M4`)

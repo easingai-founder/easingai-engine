@@ -67,17 +67,30 @@ Live audit endpoint contract: `GET /v1/trustlens/providers/pricing-policy` (and 
 
 ## 4. Cross-Repo Issue & PR Tracker
 
-### Completed & Merged
+### Completed & Merged (Updated 2027-01-02)
 - `easingai#7` — Unified TrustLens roadmap (`docs/TRUSTLENS_ROADMAP.md`)
 - `easingai#9` — Meta API & pre-investment scam intake strategy (`TL-017`–`TL-020`)
+- `easingai#10` — Automated PR Gate workflow (secrets, markdown links, PR overlap)
 - `easingai-engine#21` — Backend TrustLens roadmap
 - `easingai-engine#22` — `TL-001` (`#10`) architecture, ADRs `0005`–`0009`, `src/easingai_core/`, `src/trustlens/models.py`, OpenAPI 3.1 `v0.2.0`
 - `easingai-engine#26` — Meta API strategy & investment scam pack links
+- `easingai-engine#28` — ADR-0010, 23 hexagonal ports, `free|hybrid|priced` switching, bi-temporal graph interval checks, `ARCHITECTURE_TRACKER.md`
+- `easingai-engine#29` — CI hygiene, OpenAPI drift, roadmap contract & PR overlap gates
+- `easingai-engine#30` — Fail-closed DNS preflight on `/v1/fetch` (with clean `_resolve_host_addresses()` mock helper + `::ffff:127.0.0.1` test)
+- `easingai-engine#31` — `TL-019` offline financial scam indicator rules + unverified regulatory claim extraction
+
+### Open PRs
+- `easingai-engine#32` *(in review)* — `feat(trustlens): align roadmap contract fields and add TL-003 detector registry`
+- `easingai-engine#9` *(draft, held)* — `fix(config): validate source trust domain hostnames` (byte-identical `src/edif/config.py` patch `80909b7b12a1` with `#27`; CI fails on leading-dot test)
+- `easingai-engine#27` *(draft, held)* — `fix: validate operator trust-domain configuration` (byte-identical with `#9`; CI fails on leading-dot + IPv4 literal tests)
+
+### Superseded Remote Branches (Safe to Prune After Review)
+- `easingai-engine`: `feat/tl019-regulatory-claim-extraction-20270102` (superseded by merged `#31`)
 
 ### Open Issues — `easingai-founder/easingai-engine`
 - **EDIF:** `#2` (`EDIF-002` AIsa audit), `#6` (`EDIF-006` Signal Radar + Command Center)
-- **Core / Ingestion:** `#11` (`TL-002` store & SHA-256), `#12` (`TL-003` registry & SSRF guard)
-- **Detectors & Sources:** `#13` (`TL-004` text/URL/IOC), `#14` (`TL-005` image/OCR), `#15` (`TL-006` audio/STT), `#16` (`TL-007` video/A-V), `#23` (`TL-017` Meta Ad Library API), `#24` (`TL-018` IG Graph API), `#25` (`TL-019` Investment & Financial Scam Pack)
+- **Core / Ingestion:** `#11` (`TL-002` store & SHA-256), `#12` (`TL-003` registry in `#32` + SSRF redirect-pinning guard)
+- **Detectors & Sources:** `#13` (`TL-004` text/URL/IOC), `#14` (`TL-005` image/OCR), `#15` (`TL-006` audio/STT), `#16` (`TL-007` video/A-V), `#23` (`TL-017` Meta Ad Library API), `#24` (`TL-018` IG Graph API), `#25` (`TL-019` baseline merged `#31`; official registry adapter next)
 - **Correlation, Agents, HITL & Evals:** `#17` (`TL-008` correlation/scoring), `#18` (`TL-009` orchestrator/reports), `#19` (`TL-010` HITL review API), `#20` (`TL-011` benchmarks/hardening/model cards)
 
 ### Open Issues — `easingai-founder/easingai`
@@ -88,15 +101,16 @@ Live audit endpoint contract: `GET /v1/trustlens/providers/pricing-policy` (and 
 - `#8` (`TL-020` Pre-Investment Quick-Check & Meta/IG Monitor UI)
 - `#6` (`TL-016` Docker Compose demo, synthetic pack & walkthrough)
 
-### Open PRs to Watch (Other Tracks — Do Not Overlap)
-- `easingai-engine#9` (draft) — `fix(config): validate source trust domain hostnames`
-- `easingai-engine#27` — `fix: validate operator trust-domain configuration`
-
-### Planned Infrastructure Track (Not Yet Scaffolded)
+### Planned Infrastructure & GA Productization Track (`M9`–`M11` / `TL-M6`)
 - [ ] `infra/docker-compose.yml` (profiles: `free` minimal, `graph` Neo4j/Postgres+AGE, `observability` Langfuse/OTel)
 - [ ] `infra/terraform/` (GCP Cloud Run, Pub/Sub, API Gateway, Artifact Registry, Secret Manager, optional Cloud SQL)
 - [ ] `src/edif/` → `src/products/signal_radar/` safe refactor PR (keeping existing `/v1/*` routes untouched)
 - [ ] `src/adapters/` concrete `$0` baseline implementations (`sqlite`, `duckdb`, `sqlite-graph`, `local-sha256`, `inprocess`, `state-machine`, `http-hmac-retry`, `stix-json`)
+- [ ] Official regulator registry adapters (`SEBI` / `RBI` / `FCA` / `SEC` public registers — no scraping, freshness TTL, fail-closed `unverified_claim` fallback)
+- [ ] Data privacy & compliance (DPDP/GDPR artifact TTL, right-to-erasure endpoint, PII scrubbing, submission consent)
+- [ ] SLOs, alerting & backup-restore drills (99.5% uptime target, p95 text quick-check < 1.5s, detector degradation alerts)
+- [ ] Continuous eval & override-to-benchmark feedback loop (measure false-positive/false-negative drift before promoting rule/model updates)
+- [ ] Release automation (semver tags, changelog, signed container images, staging -> prod promotion)
 
 ---
 
