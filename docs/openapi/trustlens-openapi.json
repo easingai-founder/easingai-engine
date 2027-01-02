@@ -216,6 +216,29 @@
             "description": "Submitted raw text (treated as untrusted data; never executed).",
             "title": "Content Text"
           },
+          "coverage_scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoverageScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Upstream platform identifier (e.g., Meta Ad Library ID or IG media ID).",
+            "title": "External Id"
+          },
           "filename": {
             "anyOf": [
               {
@@ -271,6 +294,16 @@
             "title": "Sha256",
             "type": "string"
           },
+          "source_platform": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourcePlatform"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "source_url": {
             "anyOf": [
               {
@@ -322,6 +355,28 @@
             ],
             "title": "Content Text"
           },
+          "coverage_scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoverageScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Id"
+          },
           "filename": {
             "anyOf": [
               {
@@ -353,6 +408,16 @@
           },
           "modality": {
             "$ref": "#/components/schemas/ArtifactModality"
+          },
+          "source_platform": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourcePlatform"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "source_url": {
             "anyOf": [
@@ -644,6 +709,18 @@
         "title": "CaseSummary",
         "type": "object"
       },
+      "ClaimVerificationStatus": {
+        "description": "Fail-closed verification status for regulatory or authority claims.",
+        "enum": [
+          "unverified_claim",
+          "verified_official_registry",
+          "contradicted",
+          "inconclusive",
+          "not_applicable"
+        ],
+        "title": "ClaimVerificationStatus",
+        "type": "string"
+      },
       "CorrelationGraphResponse": {
         "properties": {
           "artifacts": {
@@ -858,6 +935,19 @@
         ],
         "title": "CostProfile",
         "type": "object"
+      },
+      "CoverageScope": {
+        "description": "Explicit legal/API coverage scope so partial platform visibility is never hidden.",
+        "enum": [
+          "global_user_submitted",
+          "uk_eu_commercial_1y",
+          "global_political_issue_7y",
+          "ig_business_discovery",
+          "ig_hashtag_30_per_7d",
+          "unknown"
+        ],
+        "title": "CoverageScope",
+        "type": "string"
       },
       "CreateCaseRequest": {
         "properties": {
@@ -1400,6 +1490,16 @@
             "minLength": 1,
             "title": "Case Id",
             "type": "string"
+          },
+          "claim_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClaimVerificationStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "confidence": {
             "anyOf": [
@@ -2271,6 +2371,20 @@
           "critical"
         ],
         "title": "SignalSeverity",
+        "type": "string"
+      },
+      "SourcePlatform": {
+        "description": "Canonical origin platform for submitted or API-ingested artifacts.",
+        "enum": [
+          "user_submission",
+          "meta_ad_library",
+          "instagram_graph",
+          "web_url",
+          "email",
+          "messaging",
+          "other"
+        ],
+        "title": "SourcePlatform",
         "type": "string"
       },
       "StreamEvent": {

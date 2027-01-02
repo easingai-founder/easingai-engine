@@ -327,3 +327,15 @@ Spend policy: hard USD $0. No paid provider calls, browser-agent runs, deep rese
 - Next action: Verify CI on the final commit; then add benign/ambiguous fake-authority and lookalike-entity fixtures before designing any official-registry adapter.
 
 - Follow-up refinement: Expanded the SEBI/RBI registration extractor to accept both explicit `registration no.` and `registered no.` wording. [Correction commit](https://github.com/easingai-founder/easingai-engine/commit/db2ee462fae7b5e5249981357a32718f27b9e67c). Final code head: `db2ee462fae7b5e5249981357a32718f27b9e67c`.
+
+
+## 2027-01-02 — Multi-repo PR gate sweep, TL-003 detector registry, and contract alignment
+
+- Merged PRs: `easingai#10` (PR gate workflow), `easingai-engine#29` (CI hygiene, OpenAPI drift, roadmap contract & overlap gates), `easingai-engine#28` (ADR-0010, 23 ports, `free|hybrid|priced` cost tiers, `ARCHITECTURE_TRACKER.md`), `easingai-engine#31` (TL-019 offline financial scam pack + unverified regulatory claims; resolved `DAILY_BUILD_LOG.md` conflict), and `easingai-engine#30` (fail-closed DNS preflight on `/v1/fetch`; fixed missing `import pytest`, extracted `_resolve_host_addresses()` for clean mocking without breaking `anyio` `TestClient`, added `::ffff:127.0.0.1` regression case).
+- Held PRs: `easingai-engine#9` and `#27` remain draft with hold comments citing the byte-identical `src/edif/config.py` patch (`80909b7b12a1`), stale base, and failing tests (`test_resilience.py` leading-dot expectation and `test_config_domains.py` IPv4 literal check).
+- Implemented on branch `feat/tl003-registry-and-contract-alignment`:
+  - Added `SourcePlatform`, `CoverageScope`, and `ClaimVerificationStatus` (including `unverified_claim`) enums to `src/trustlens/models.py`, optional null-preserving `source_platform`/`external_id`/`coverage_scope` on `Artifact` & `ArtifactIngestRequest`, and `claim_status` on `EvidenceItem`.
+  - Regenerated `docs/openapi/trustlens-openapi.json`; `scripts/check_roadmap_contracts.py --strict` now passes with **zero missing tokens** across both `easingai` and `easingai-engine` roadmaps.
+  - Added `src/trustlens/registry.py` (`TL-003` `ModalityDetector` protocol, `DetectorRegistry` with feature flags, crash isolation, and unavailable optional-extra handling, plus `FinancialScamDetector` wrapping `TL-019`) and `tests/test_trustlens_registry.py`.
+- Spend: $0. Zero external provider calls, zero secrets committed.
+- Next action: Implement `TL-002` SQLite evidence store + SHA-256 artifact ledger and `TL-003` SSRF-hardened redirect-pinning URL guard; scaffold `easingai` React/Vite app (`TL-012`).
