@@ -23,11 +23,24 @@ class FinancialScamFinding:
 
 
 @dataclass(frozen=True, slots=True)
+class RegulatoryClaim:
+    """A self-declared regulator identifier; never a verified registration."""
+
+    regulator: str
+    identifier: str
+    status: str
+    start_char: int
+    end_char: int
+    matched_text: str
+
+
+@dataclass(frozen=True, slots=True)
 class FinancialScamAssessment:
     """Deterministic rule assessment and consumer-safe next steps."""
 
     findings: tuple[FinancialScamFinding, ...]
     checklist: tuple[str, ...]
+    regulatory_claims: tuple[RegulatoryClaim, ...] = ()
     disclaimer: str = (
         "These are risk indicators, not proof of fraud or a legal determination. "
         "Verify independently and seek qualified human review; this is not financial advice."
@@ -40,9 +53,9 @@ _RULES: tuple[tuple[str, str, str, re.Pattern[str], str], ...] = (
         "unrealistic_returns",
         "high",
         re.compile(
-            r"\b(?:guaranteed\s+(?:returns?|profits?)|risk[- ]free\s+"
-            r"(?:returns?|investment)|double\s+your\s+money|"
-            r"\d{1,3}(?:\.\d+)?\s*%\s*(?:daily|per\s+day|weekly|per\s+week))\b",
+            r"\\b(?:guaranteed\\s+(?:returns?|profits?)|risk[- ]free\\s+"
+            r"(?:returns?|investment)|double\\s+your\\s+money|"
+            r"\\d{1,3}(?:\\.\\d+)?\\s*%\\s*(?:daily|per\\s+day|weekly|per\\s+week))\\b",
             re.IGNORECASE,
         ),
         "Guaranteed or unusually frequent returns are a material risk indicator.",
@@ -52,9 +65,9 @@ _RULES: tuple[tuple[str, str, str, re.Pattern[str], str], ...] = (
         "off_platform_contact",
         "medium",
         re.compile(
-            r"\b(?:join\s+(?:our\s+)?(?:telegram|whatsapp)\s+"
-            r"(?:group|channel)|dm\s+(?:me|us)\s+to\s+join|"
-            r"download\s+(?:our\s+)?(?:private\s+)?apk)\b",
+            r"\\b(?:join\\s+(?:our\\s+)?(?:telegram|whatsapp)\\s+"
+            r"(?:group|channel)|dm\\s+(?:me|us)\\s+to\\s+join|"
+            r"download\\s+(?:our\\s+)?(?:private\\s+)?apk)\\b",
             re.IGNORECASE,
         ),
         "The message directs users to private channels or sideloaded software.",
@@ -64,9 +77,9 @@ _RULES: tuple[tuple[str, str, str, re.Pattern[str], str], ...] = (
         "pressure_or_advance_fee",
         "medium",
         re.compile(
-            r"\b(?:limited\s+seats|last\s+chance|pay\s+(?:a\s+)?"
-            r"(?:registration|withdrawal|tax|unlock)\s+fee|"
-            r"fee\s+to\s+unlock\s+(?:your\s+)?(?:funds|withdrawal))\b",
+            r"\\b(?:limited\\s+seats|last\\s+chance|pay\\s+(?:a\\s+)?"
+            r"(?:registration|withdrawal|tax|unlock)\\s+fee|"
+            r"fee\\s+to\\s+unlock\\s+(?:your\\s+)?(?:funds|withdrawal))\\b",
             re.IGNORECASE,
         ),
         "Artificial urgency or a fee demanded to release funds warrants independent checks.",
@@ -76,11 +89,48 @@ _RULES: tuple[tuple[str, str, str, re.Pattern[str], str], ...] = (
         "unusual_payment_channel",
         "high",
         re.compile(
-            r"\b(?:pay\s+via\s+gift\s+card|send\s+(?:crypto|bitcoin|"
-            r"usdt)\s+to|transfer\s+to\s+my\s+personal\s+account)\b",
+            r"\\b(?:pay\\s+via\\s+gift\\s+card|send\\s+(?:crypto|bitcoin|"
+            r"usdt)\\s+to|transfer\\s+to\\s+my\\s+personal\\s+account)\\b",
             re.IGNORECASE,
         ),
         "Payment to personal accounts, gift cards, or specified crypto wallets is a risk indicator.",
+    ),
+)
+
+_REGULATORY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "SEBI",
+        re.compile(
+            r"\\bSEBI\\s*(?:registration|registered|reg\\.?\\s*no\\.?|"
+            r"registration\\s*(?:no\\.?|number))\\s*[:#-]?\\s*"
+            r"(?P<identifier>[A-Z0-9][A-Z0-9/-]{3,})\\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "RBI",
+        re.compile(
+            r"\\bRBI\\s*(?:registration|registered|reg\\.?\\s*no\\.?|"
+            r"registration\\s*(?:no\\.?|number))\\s*[:#-]?\\s*"
+            r"(?P<identifier>[A-Z0-9][A-Z0-9/-]{3,})\\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "FCA",
+        re.compile(
+            r"\\bFCA\\s*(?:FRN|registration\\s*(?:no\\.?|number))"
+            r"\\s*[:#-]?\\s*(?P<identifier>\\d{4,8})\\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "SEC",
+        re.compile(
+            r"\\bSEC\\s*(?:CRD|file|registration\\s*(?:no\\.?|number))"
+            r"\\s*[:#-]?\\s*(?P<identifier>\\d{4,10})\\b",
+            re.IGNORECASE,
+        ),
     ),
 )
 
@@ -93,11 +143,7 @@ _CHECKLIST_BY_RULE = {
 
 
 def analyze_financial_text(text: str) -> FinancialScamAssessment:
-    """Extract deterministic financial-scam indicators from untrusted text.
-
-    Educational/disclaimer language alone is not flagged. Rule hits retain exact
-    offsets so callers can anchor findings to text/OCR/transcript evidence.
-    """
+    """Extract deterministic risk indicators and unverified regulatory claims."""
     if not isinstance(text, str):
         raise TypeError("text must be a string")
     if not text.strip():
@@ -118,8 +164,34 @@ def analyze_financial_text(text: str) -> FinancialScamAssessment:
                 )
             )
     findings.sort(key=lambda item: (item.start_char, item.end_char, item.rule_id))
-    checklist = tuple(
+
+    claims: list[RegulatoryClaim] = []
+    for regulator, pattern in _REGULATORY_PATTERNS:
+        for match in pattern.finditer(text):
+            claims.append(
+                RegulatoryClaim(
+                    regulator=regulator.upper(),
+                    identifier=match.group("identifier"),
+                    status="unverified_claim",
+                    start_char=match.start(),
+                    end_char=match.end(),
+                    matched_text=match.group(0),
+                )
+            )
+    claims.sort(key=lambda item: (item.start_char, item.end_char, item.regulator))
+
+    checklist = [
         _CHECKLIST_BY_RULE[rule_id]
         for rule_id in dict.fromkeys(item.rule_id for item in findings)
+    ]
+    if claims:
+        checklist.append(
+            "Treat every self-declared regulator or registration number as unverified; "
+            "check it independently on the regulator's official register and confirm "
+            "the legal entity, permissions, and official domain."
+        )
+    return FinancialScamAssessment(
+        findings=tuple(findings),
+        checklist=tuple(checklist),
+        regulatory_claims=tuple(claims),
     )
-    return FinancialScamAssessment(findings=tuple(findings), checklist=checklist)
