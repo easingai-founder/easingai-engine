@@ -24,6 +24,8 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 from easingai_core.types import (
     AdapterDescriptor,
     McpToolSpec,
+    PresignedUploadRequest,
+    PresignedUploadResponse,
     StreamEvent,
     WebhookEnvelope,
     WebhookSubscription,
@@ -80,16 +82,28 @@ class AdapterListResponse(BaseModel):
     items: list[AdapterDescriptor] = Field(default_factory=list)
 
 
+class PricingPolicyResponse(BaseModel):
+    provider_profile: str
+    switching_mode: str
+    allow_paid_adapters: bool
+    max_daily_spend_usd: float = Field(ge=0.0)
+    max_call_cost_usd: float | None = Field(default=None, ge=0.0)
+    total_ports: int = Field(ge=0)
+    registered_adapters: int = Field(ge=0)
+    adapters_by_capability_and_tier: dict[str, dict[str, list[str]]] = Field(default_factory=dict)
+
+
 def build_contract_app() -> FastAPI:
     """Build a schema-only FastAPI app defining the /v1/trustlens/* contract."""
     app = FastAPI(
         title="EasingAI TrustLens API",
-        version="0.2.0",
+        version="0.3.0",
         description=(
             "Contract-first OpenAPI 3.1 specification for EasingAI TrustLens "
             "(multimodal digital threat intelligence). Supports streaming-first SSE/NDJSON "
-            "updates, MCP tool discovery, HMAC-signed inbound/outbound webhooks, and "
-            "swappable hexagonal adapters. All optional/unknown fields preserve null."
+            "updates, MCP tool discovery, HMAC-signed inbound/outbound webhooks, "
+            "presigned direct media uploads, STIX 2.1 export, and free/hybrid/priced "
+            "hexagonal adapter switching. All optional/unknown fields preserve null."
         ),
         openapi_tags=[
             {
@@ -305,6 +319,35 @@ def build_contract_app() -> FastAPI:
         ] = None,
         x_easingai_timestamp: Annotated[str | None, Header(alias="X-EasingAI-Timestamp")] = None,
     ) -> WebhookAcceptedResponse:
+        raise NotImplementedError
+
+    @router.get(
+        "/providers/pricing-policy",
+        response_model=PricingPolicyResponse,
+        tags=["trustlens-health"],
+    )
+    async def get_pricing_policy() -> PricingPolicyResponse:
+        raise NotImplementedError
+
+    @router.post(
+        "/cases/{case_id}/artifacts/upload-url",
+        response_model=PresignedUploadResponse,
+        status_code=201,
+        tags=["trustlens-cases"],
+    )
+    async def create_presigned_upload_url(
+        case_id: str,
+        payload: PresignedUploadRequest,
+        idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+    ) -> PresignedUploadResponse:
+        raise NotImplementedError
+
+    @router.get(
+        "/cases/{case_id}/export/stix",
+        response_model=dict[str, Any],
+        tags=["trustlens-reports"],
+    )
+    async def export_stix_bundle(case_id: str) -> dict[str, Any]:
         raise NotImplementedError
 
     app.include_router(router)
