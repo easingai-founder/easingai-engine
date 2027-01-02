@@ -1,4 +1,6 @@
 from datetime import timedelta
+
+import pytest
 from fastapi.testclient import TestClient
 from edif.api import app
 from edif.models import Evidence, EvidenceStatus, Opportunity, OpportunityCategory, utc_now
@@ -339,3 +341,45 @@ def test_invalid_request_id_is_replaced_with_safe_generated_id() -> None:
     assert request_id != "bad\nforged-log-entry"
     assert len(request_id) == 36
     assert all(character in "0123456789abcdef-" for character in request_id)
+
+
+@pytest.mark.parametrize(
+    "resolved_address",
+    ["127.0.0.1", "10.20.30.40", "169.254.169.254", "::1", "fc00::1", "::ffff:127.0.0.1"],
+)
+def test_fetch_rejects_dns_results_that_are_not_public(monkeypatch, resolved_address: str) -> None:
+    import edif.api as api
+
+    async def fake_resolve(host: str, port: int) -> set[str]:
+        return {resolved_address}
+
+    monkeypatch.setattr(api, "_resolve_host_addresses", fake_resolve)
+    with TestClient(app) as client:
+        response = client.post("/v1/fetch", json={"urls": ["https://fixture.example/source"]})
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Hostname resolves to a non-public IP address"
+
+
+def test_fetch_rejects_mixed_public_and_private_dns_results(monkeypatch) -> None:
+    import edif.api as api
+
+    async def fake_resolve(host: str, port: int) -> set[str]:
+        return {"93.184.216.34", "192.168.1.20"}
+
+    monkeypatch.setattr(api, "_resolve_host_addresses", fake_resolve)
+    with TestClient(app) as client:
+        response = client.post("/v1/fetch", json={"urls": ["https://fixture.example/source"]})
+    assert response.status_code == 400
+
+
+def test_fetch_fails_closed_when_dns_resolution_fails(monkeypatch) -> None:
+    import edif.api as api
+
+    async def fake_resolve(host: str, port: int) -> set[str]:
+        raise OSError("fixture DNS failure")
+
+    monkeypatch.setattr(api, "_resolve_host_addresses", fake_resolve)
+    with TestClient(app) as client:
+        response = client.post("/v1/fetch", json={"urls": ["https://fixture.example/source"]})
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Hostname could not be safely resolved"
