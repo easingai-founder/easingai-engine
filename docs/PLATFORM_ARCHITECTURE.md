@@ -2,15 +2,16 @@
 
 - **Status:** Accepted (foundation baseline alongside TL-001)
 - **Kernel package:** [`src/easingai_core/`](../src/easingai_core/)
-- **Companion docs:** [TRUSTLENS_ARCHITECTURE.md](TRUSTLENS_ARCHITECTURE.md) · [ADR-0009](ADR/0009-hexagonal-ports-and-streaming-connectivity.md) · [`docs/openapi/trustlens-openapi.json`](openapi/trustlens-openapi.json)
+- **Companion docs:** [ARCHITECTURE_TRACKER.md](ARCHITECTURE_TRACKER.md) · [TRUSTLENS_ARCHITECTURE.md](TRUSTLENS_ARCHITECTURE.md) · [ADR-0009](ADR/0009-hexagonal-ports-and-streaming-connectivity.md) · [ADR-0010](ADR/0010-graph-rag-tiered-ingestion-and-cost-tiers.md) · [`docs/openapi/trustlens-openapi.json`](openapi/trustlens-openapi.json)
 
 ## 1. Design Principle: Zero Vendor Lock-In
 
 Every external dependency and internal infrastructure boundary sits behind a pure Python `Protocol` port inside [`src/easingai_core/ports.py`](../src/easingai_core/ports.py):
 
-- **1 stable Port per capability** (16 total — zero vendor SDK imports in core or product logic).
+- **1 stable Port per capability** (23 total — including Knowledge Graph, Hybrid GraphRAG, Tiered Ingestion, and STIX 2.1 export — zero vendor SDK imports in core or product logic).
 - **1 `$0` local default adapter** for fast CI, offline demos, and strict `$0` spend.
 - **1 primary production choice** recommended per capability (avoiding redundant competing runtimes).
+- **Explicit Free ↔ Hybrid ↔ Priced Shifting:** `EASINGAI_PROVIDER_PROFILE=free|hybrid|priced` switches `SwitchingMode` (`strict_free`, `free_first_with_cap`, `priced_preferred`) globally with auditable `SelectionDecision` records and hard per-call/daily USD caps.
 - **Fail-closed `AdapterRegistry`:** missing, disabled, or unapproved paid adapters raise `AdapterNotFound` instead of silently falling back to a billable vendor.
 - **Composition Root:** [`PlatformContainer`](../src/easingai_core/container.py) wires adapters strictly via environment variables (`EASINGAI_*_ADAPTER`).
 

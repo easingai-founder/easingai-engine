@@ -1,4 +1,6 @@
 from datetime import timedelta
+
+import pytest
 from fastapi.testclient import TestClient
 from edif.api import app
 from edif.models import Evidence, EvidenceStatus, Opportunity, OpportunityCategory, utc_now

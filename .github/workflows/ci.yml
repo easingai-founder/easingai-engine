@@ -66,6 +66,43 @@ jobs:
             echo "Documentation-only change; skipping Python quality checks."
           fi
 
+  hygiene:
+    name: hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Secret pattern check
+        run: python scripts/check_secrets.py
+      - name: Markdown relative link check
+        run: python scripts/check_markdown_links.py
+      - name: Roadmap contract consistency (advisory)
+        run: python scripts/check_roadmap_contracts.py
+
+  pr-overlap:
+    name: PR overlap & duplicate check
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Check open PR overlaps and duplicate code patches
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python scripts/check_pr_overlap.py \
+            --repo "${{ github.repository }}" \
+            --pr "${{ github.event.pull_request.number }}"
+
   quality:
     name: quality
     needs: change-scope
@@ -86,7 +123,7 @@ jobs:
         run: ruff check .
       - name: Type check
         run: mypy src
-      - name: Secret pattern check
-        run: python scripts/check_secrets.py
+      - name: OpenAPI drift check
+        run: PYTHONPATH=src python scripts/export_trustlens_openapi.py --check
       - name: Tests
         run: pytest

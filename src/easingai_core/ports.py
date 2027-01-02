@@ -1,9 +1,9 @@
 """Pure Protocol ports for EasingAI's Hexagonal (Ports & Adapters) architecture.
 
 Rules:
-- Zero imports from vendor SDKs (no anthropic, openai, google, langgraph, clickhouse, etc.).
+- Zero imports from vendor SDKs (no anthropic, openai, google, langgraph, neo4j, clickhouse, etc.).
 - Every port publishes ``descriptor: AdapterDescriptor`` so runtime discovery,
-  ``$0`` spend checks, and ``GET /v1/*/adapters`` work uniformly across all providers.
+  free-vs-priced switching, ``$0`` spend checks, and ``GET /v1/*/adapters`` work uniformly.
 - Streaming-first: model, orchestrator, speech, and detector ports expose async stream
   contracts returning unified ``StreamEvent`` or chunk iterators.
 """
@@ -11,15 +11,24 @@ Rules:
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Mapping, Sequence
+from datetime import datetime
 from typing import Any, Protocol, runtime_checkable
 
 from easingai_core.types import (
     ActorContext,
     AdapterDescriptor,
+    GraphEdge,
+    GraphNode,
+    HybridSearchHit,
+    IngestTier,
     McpResourceSpec,
     McpToolCall,
     McpToolResult,
     McpToolSpec,
+    OutboxEvent,
+    ParsedChunk,
+    PresignedUploadRequest,
+    PresignedUploadResponse,
     StreamEvent,
     WebhookDeliveryAttempt,
     WebhookEnvelope,
@@ -62,7 +71,7 @@ class ModelGatewayPort(AdapterPort, Protocol):
 
 @runtime_checkable
 class DataConnectorPort(AdapterPort, Protocol):
-    """External data/search/fetch/threat-intel connector (TinyFish, AIsa, Exa, feeds)."""
+    """External data/search/fetch/social/threat-intel connector (TinyFish, AIsa, Meta, Exa, feeds)."""
 
     async def query(
         self,
@@ -136,7 +145,7 @@ class OlapAnalyticsPort(AdapterPort, Protocol):
 
 @runtime_checkable
 class VectorIndexPort(AdapterPort, Protocol):
-    """Vector/hybrid retrieval port for RAG (FTS5/numpy, pgvector, Qdrant)."""
+    """Vector/hybrid retrieval port for RAG (FTS5/numpy, pgvector, Qdrant, Neo4j vector)."""
 
     async def upsert(
         self,
@@ -161,6 +170,164 @@ class VectorIndexPort(AdapterPort, Protocol):
 
 
 @runtime_checkable
+class GraphStorePort(AdapterPort, Protocol):
+    """Bi-temporal knowledge graph port (SQLite/NetworkX, Kuzu, Postgres Apache AGE, Neo4j)."""
+
+    async def upsert_nodes(
+        self,
+        *,
+        nodes: Sequence[GraphNode],
+        tenant_id: str = "default",
+    ) -> int: ...
+
+    async def upsert_edges(
+        self,
+        *,
+        edges: Sequence[GraphEdge],
+        tenant_id: str = "default",
+    ) -> int: ...
+
+    async def traverse(
+        self,
+        *,
+        seed_node_ids: Sequence[str],
+        relations: Sequence[str] | None = None,
+        max_hops: int = 2,
+        as_of: datetime | None = None,
+        tenant_id: str = "default",
+        limit: int = 100,
+    ) -> tuple[list[GraphNode], list[GraphEdge]]: ...
+
+    async def find_shared_neighbors(
+        self,
+        *,
+        node_ids: Sequence[str],
+        tenant_id: str = "default",
+        limit: int = 50,
+    ) -> list[GraphNode]: ...
+
+    async def delete_tenant_data(self, *, tenant_id: str) -> int: ...
+
+
+@runtime_checkable
+class EmbeddingPort(AdapterPort, Protocol):
+    """Swappable embedding provider (fastembed local CPU, Gemini, OpenAI, Voyage)."""
+
+    @property
+    def dimension(self) -> int: ...
+
+    async def embed_texts(
+        self,
+        *,
+        texts: Sequence[str],
+        actor: ActorContext | None = None,
+    ) -> list[list[float]]: ...
+
+
+@runtime_checkable
+class RerankerPort(AdapterPort, Protocol):
+    """Swappable fusion/reranker (RRF-only, FlashRank/BGE local CPU, Cohere, Jina)."""
+
+    async def rerank(
+        self,
+        *,
+        query_text: str,
+        candidates: Sequence[HybridSearchHit],
+        top_k: int = 10,
+        actor: ActorContext | None = None,
+    ) -> list[HybridSearchHit]: ...
+
+
+@runtime_checkable
+class DocumentParserPort(AdapterPort, Protocol):
+    """Layout-aware multimodal document parser & hierarchical chunker (native, Docling, Unstructured)."""
+
+    async def parse_to_chunks(
+        self,
+        *,
+        data: bytes,
+        mime_type: str | None = None,
+        filename: str | None = None,
+        actor: ActorContext | None = None,
+    ) -> list[ParsedChunk]: ...
+
+
+@runtime_checkable
+class AgentMemoryPort(AdapterPort, Protocol):
+    """Persistent agent episodic/entity memory (in-memory, SQLite, Neo4j Agent Memory)."""
+
+    async def put_memory(
+        self,
+        *,
+        namespace: str,
+        key: str,
+        value: Mapping[str, Any],
+        tenant_id: str = "default",
+    ) -> None: ...
+
+    async def recall_memory(
+        self,
+        *,
+        namespace: str,
+        query_text: str,
+        top_k: int = 10,
+        tenant_id: str = "default",
+    ) -> list[dict[str, Any]]: ...
+
+    async def forget_memory(
+        self,
+        *,
+        namespace: str,
+        key: str,
+        tenant_id: str = "default",
+    ) -> bool: ...
+
+
+@runtime_checkable
+class IngestPipelinePort(AdapterPort, Protocol):
+    """Tiered ingestion orchestrator (presigned uploads, dedupe hashes, transactional outbox)."""
+
+    async def create_upload_target(
+        self,
+        *,
+        case_id: str,
+        request: PresignedUploadRequest,
+        actor: ActorContext | None = None,
+    ) -> PresignedUploadResponse: ...
+
+    async def compute_dedupe_hashes(
+        self,
+        *,
+        data: bytes,
+        mime_type: str | None = None,
+    ) -> dict[str, str]: ...
+
+    async def enqueue_outbox(self, *, event: OutboxEvent) -> str: ...
+
+    async def route_tier(
+        self,
+        *,
+        case_id: str,
+        artifact_id: str,
+        tier: IngestTier,
+        actor: ActorContext | None = None,
+    ) -> StreamEvent: ...
+
+
+@runtime_checkable
+class ThreatIntelExportPort(AdapterPort, Protocol):
+    """Standards-based threat-intel bundle export/import (STIX 2.1 / TAXII 2.1 / C2PA)."""
+
+    async def export_bundle(
+        self,
+        *,
+        case_id: str,
+        format_name: str = "stix-2.1",
+        tenant_id: str = "default",
+    ) -> dict[str, Any]: ...
+
+
+@runtime_checkable
 class ObjectStoragePort(AdapterPort, Protocol):
     """Content-addressed artifact blob storage (local SHA-256 FS, GCS, Supabase Storage, S3)."""
 
@@ -180,7 +347,7 @@ class ObjectStoragePort(AdapterPort, Protocol):
 
 @runtime_checkable
 class EventBusPort(AdapterPort, Protocol):
-    """Async event bus (in-process queue, GCP Pub/Sub, Redis Streams, NATS)."""
+    """Async event bus (in-process queue, GCP Pub/Sub, Redis Streams, NATS, Kafka)."""
 
     async def publish(self, *, topic: str, event: StreamEvent) -> str: ...
 

@@ -8,6 +8,13 @@
           "oltp_storage",
           "olap_analytics",
           "vector_index",
+          "graph_store",
+          "embedding",
+          "reranker",
+          "document_parser",
+          "agent_memory",
+          "ingest_pipeline",
+          "threat_intel_export",
           "object_storage",
           "event_bus",
           "orchestrator",
@@ -34,6 +41,16 @@
           },
           "capability": {
             "$ref": "#/components/schemas/AdapterCapability"
+          },
+          "cost_profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CostProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "display_name": {
             "maxLength": 200,
@@ -63,6 +80,16 @@
             "default": false,
             "title": "Paid",
             "type": "boolean"
+          },
+          "pricing_tier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PricingTier"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "provider": {
             "anyOf": [
@@ -776,6 +803,61 @@
         ],
         "title": "CorrelationRelation",
         "type": "string"
+      },
+      "CostProfile": {
+        "description": "Structured pricing and quota metadata published by each adapter.",
+        "properties": {
+          "billing_unit": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billing Unit"
+          },
+          "currency": {
+            "default": "USD",
+            "maxLength": 8,
+            "minLength": 3,
+            "title": "Currency",
+            "type": "string"
+          },
+          "estimated_cost_per_call_usd": {
+            "default": 0.0,
+            "minimum": 0.0,
+            "title": "Estimated Cost Per Call Usd",
+            "type": "number"
+          },
+          "free_quota_description": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free Quota Description"
+          },
+          "pricing_tier": {
+            "$ref": "#/components/schemas/PricingTier"
+          },
+          "requires_api_key": {
+            "default": false,
+            "title": "Requires Api Key",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "pricing_tier"
+        ],
+        "title": "CostProfile",
+        "type": "object"
       },
       "CreateCaseRequest": {
         "properties": {
@@ -1533,6 +1615,211 @@
         ],
         "title": "McpToolSpec",
         "type": "object"
+      },
+      "PresignedUploadRequest": {
+        "description": "Direct-to-object-storage upload negotiation (keeps large media off API RAM).",
+        "properties": {
+          "byte_size": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Byte Size"
+          },
+          "expected_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Sha256"
+          },
+          "filename": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Filename",
+            "type": "string"
+          },
+          "mime_type": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mime Type"
+          },
+          "modality": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Modality",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "modality"
+        ],
+        "title": "PresignedUploadRequest",
+        "type": "object"
+      },
+      "PresignedUploadResponse": {
+        "properties": {
+          "deduplicated": {
+            "default": false,
+            "title": "Deduplicated",
+            "type": "boolean"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "max_bytes": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Bytes"
+          },
+          "method": {
+            "default": "PUT",
+            "maxLength": 16,
+            "title": "Method",
+            "type": "string"
+          },
+          "storage_ref": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Storage Ref",
+            "type": "string"
+          },
+          "upload_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Upload Id",
+            "type": "string"
+          },
+          "upload_url": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upload Url"
+          }
+        },
+        "required": [
+          "upload_id",
+          "storage_ref"
+        ],
+        "title": "PresignedUploadResponse",
+        "type": "object"
+      },
+      "PricingPolicyResponse": {
+        "properties": {
+          "adapters_by_capability_and_tier": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "type": "object"
+            },
+            "title": "Adapters By Capability And Tier",
+            "type": "object"
+          },
+          "allow_paid_adapters": {
+            "title": "Allow Paid Adapters",
+            "type": "boolean"
+          },
+          "max_call_cost_usd": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Call Cost Usd"
+          },
+          "max_daily_spend_usd": {
+            "minimum": 0.0,
+            "title": "Max Daily Spend Usd",
+            "type": "number"
+          },
+          "provider_profile": {
+            "title": "Provider Profile",
+            "type": "string"
+          },
+          "registered_adapters": {
+            "minimum": 0.0,
+            "title": "Registered Adapters",
+            "type": "integer"
+          },
+          "switching_mode": {
+            "title": "Switching Mode",
+            "type": "string"
+          },
+          "total_ports": {
+            "minimum": 0.0,
+            "title": "Total Ports",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "provider_profile",
+          "switching_mode",
+          "allow_paid_adapters",
+          "max_daily_spend_usd",
+          "total_ports",
+          "registered_adapters"
+        ],
+        "title": "PricingPolicyResponse",
+        "type": "object"
+      },
+      "PricingTier": {
+        "description": "Explicit provider cost class so free/self-hosted vs paid switching is never ambiguous.",
+        "enum": [
+          "free",
+          "self_hosted",
+          "freemium",
+          "paid"
+        ],
+        "title": "PricingTier",
+        "type": "string"
       },
       "ReviewAction": {
         "enum": [
@@ -2683,9 +2970,9 @@
     }
   },
   "info": {
-    "description": "Contract-first OpenAPI 3.1 specification for EasingAI TrustLens (multimodal digital threat intelligence). Supports streaming-first SSE/NDJSON updates, MCP tool discovery, HMAC-signed inbound/outbound webhooks, and swappable hexagonal adapters. All optional/unknown fields preserve null.",
+    "description": "Contract-first OpenAPI 3.1 specification for EasingAI TrustLens (multimodal digital threat intelligence). Supports streaming-first SSE/NDJSON updates, MCP tool discovery, HMAC-signed inbound/outbound webhooks, presigned direct media uploads, STIX 2.1 export, and free/hybrid/priced hexagonal adapter switching. All optional/unknown fields preserve null.",
     "title": "EasingAI TrustLens API",
-    "version": "0.2.0"
+    "version": "0.3.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -3033,6 +3320,74 @@
         ]
       }
     },
+    "/v1/trustlens/cases/{case_id}/artifacts/upload-url": {
+      "post": {
+        "operationId": "create_presigned_upload_url_v1_trustlens_cases__case_id__artifacts_upload_url_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresignedUploadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresignedUploadResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Presigned Upload Url",
+        "tags": [
+          "trustlens-cases"
+        ]
+      }
+    },
     "/v1/trustlens/cases/{case_id}/evidence": {
       "get": {
         "operationId": "get_case_evidence_v1_trustlens_cases__case_id__evidence_get",
@@ -3084,6 +3439,50 @@
         "summary": "Get Case Evidence",
         "tags": [
           "trustlens-analysis"
+        ]
+      }
+    },
+    "/v1/trustlens/cases/{case_id}/export/stix": {
+      "get": {
+        "operationId": "export_stix_bundle_v1_trustlens_cases__case_id__export_stix_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Export Stix Bundle V1 Trustlens Cases  Case Id  Export Stix Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Stix Bundle",
+        "tags": [
+          "trustlens-reports"
         ]
       }
     },
@@ -3477,6 +3876,27 @@
         "summary": "List Mcp Tools",
         "tags": [
           "trustlens-connectivity"
+        ]
+      }
+    },
+    "/v1/trustlens/providers/pricing-policy": {
+      "get": {
+        "operationId": "get_pricing_policy_v1_trustlens_providers_pricing_policy_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PricingPolicyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Pricing Policy",
+        "tags": [
+          "trustlens-health"
         ]
       }
     },
