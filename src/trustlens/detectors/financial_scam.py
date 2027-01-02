@@ -53,9 +53,9 @@ _RULES: tuple[tuple[str, str, str, re.Pattern[str], str], ...] = (
         "unrealistic_returns",
         "high",
         re.compile(
-            r"\\b(?:guaranteed\\s+(?:returns?|profits?)|risk[- ]free\\s+"
-            r"(?:returns?|investment)|double\\s+your\\s+money|"
-            r"\\d{1,3}(?:\\.\\d+)?\\s*%\\s*(?:daily|per\\s+day|weekly|per\\s+week))\\b",
+            r"\b(?:guaranteed\s+(?:returns?|profits?)|risk[- ]free\s+"
+            r"(?:returns?|investment)|double\s+your\s+money|"
+            r"\d{1,3}(?:\.\d+)?\s*%\s*(?:daily|per\s+day|weekly|per\s+week))\b",
             re.IGNORECASE,
         ),
         "Guaranteed or unusually frequent returns are a material risk indicator.",
@@ -65,9 +65,9 @@ _RULES: tuple[tuple[str, str, str, re.Pattern[str], str], ...] = (
         "off_platform_contact",
         "medium",
         re.compile(
-            r"\\b(?:join\\s+(?:our\\s+)?(?:telegram|whatsapp)\\s+"
-            r"(?:group|channel)|dm\\s+(?:me|us)\\s+to\\s+join|"
-            r"download\\s+(?:our\\s+)?(?:private\\s+)?apk)\\b",
+            r"\b(?:join\s+(?:our\s+)?(?:telegram|whatsapp)\s+"
+            r"(?:group|channel)|dm\s+(?:me|us)\s+to\s+join|"
+            r"download\s+(?:our\s+)?(?:private\s+)?apk)\b",
             re.IGNORECASE,
         ),
         "The message directs users to private channels or sideloaded software.",
@@ -77,9 +77,9 @@ _RULES: tuple[tuple[str, str, str, re.Pattern[str], str], ...] = (
         "pressure_or_advance_fee",
         "medium",
         re.compile(
-            r"\\b(?:limited\\s+seats|last\\s+chance|pay\\s+(?:a\\s+)?"
-            r"(?:registration|withdrawal|tax|unlock)\\s+fee|"
-            r"fee\\s+to\\s+unlock\\s+(?:your\\s+)?(?:funds|withdrawal))\\b",
+            r"\b(?:limited\s+seats|last\s+chance|pay\s+(?:a\s+)?"
+            r"(?:registration|withdrawal|tax|unlock)\s+fee|"
+            r"fee\s+to\s+unlock\s+(?:your\s+)?(?:funds|withdrawal))\b",
             re.IGNORECASE,
         ),
         "Artificial urgency or a fee demanded to release funds warrants independent checks.",
@@ -89,8 +89,8 @@ _RULES: tuple[tuple[str, str, str, re.Pattern[str], str], ...] = (
         "unusual_payment_channel",
         "high",
         re.compile(
-            r"\\b(?:pay\\s+via\\s+gift\\s+card|send\\s+(?:crypto|bitcoin|"
-            r"usdt)\\s+to|transfer\\s+to\\s+my\\s+personal\\s+account)\\b",
+            r"\b(?:pay\s+via\s+gift\s+card|send\s+(?:crypto|bitcoin|"
+            r"usdt)\s+to|transfer\s+to\s+my\s+personal\s+account)\b",
             re.IGNORECASE,
         ),
         "Payment to personal accounts, gift cards, or specified crypto wallets is a risk indicator.",
@@ -101,34 +101,34 @@ _REGULATORY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "SEBI",
         re.compile(
-            r"\\bSEBI\\s*(?:registration|registered|reg\\.?\\s*no\\.?|"
-            r"registration\\s*(?:no\\.?|number))\\s*[:#-]?\\s*"
-            r"(?P<identifier>[A-Z0-9][A-Z0-9/-]{3,})\\b",
+            r"\bSEBI\s*(?:registration|registered|reg\.?\s*no\.?|"
+            r"registration\s*(?:no\.?|number))\s*[:#-]?\s*"
+            r"(?P<identifier>[A-Z0-9][A-Z0-9/-]{3,})\b",
             re.IGNORECASE,
         ),
     ),
     (
         "RBI",
         re.compile(
-            r"\\bRBI\\s*(?:registration|registered|reg\\.?\\s*no\\.?|"
-            r"registration\\s*(?:no\\.?|number))\\s*[:#-]?\\s*"
-            r"(?P<identifier>[A-Z0-9][A-Z0-9/-]{3,})\\b",
+            r"\bRBI\s*(?:registration|registered|reg\.?\s*no\.?|"
+            r"registration\s*(?:no\.?|number))\s*[:#-]?\s*"
+            r"(?P<identifier>[A-Z0-9][A-Z0-9/-]{3,})\b",
             re.IGNORECASE,
         ),
     ),
     (
         "FCA",
         re.compile(
-            r"\\bFCA\\s*(?:FRN|registration\\s*(?:no\\.?|number))"
-            r"\\s*[:#-]?\\s*(?P<identifier>\\d{4,8})\\b",
+            r"\bFCA\s*(?:FRN|registration\s*(?:no\.?|number))"
+            r"\s*[:#-]?\s*(?P<identifier>\d{4,8})\b",
             re.IGNORECASE,
         ),
     ),
     (
         "SEC",
         re.compile(
-            r"\\bSEC\\s*(?:CRD|file|registration\\s*(?:no\\.?|number))"
-            r"\\s*[:#-]?\\s*(?P<identifier>\\d{4,10})\\b",
+            r"\bSEC\s*(?:CRD|file|registration\s*(?:no\.?|number))"
+            r"\s*[:#-]?\s*(?P<identifier>\d{4,10})\b",
             re.IGNORECASE,
         ),
     ),
