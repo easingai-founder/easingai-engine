@@ -101,7 +101,7 @@ _REGULATORY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "SEBI",
         re.compile(
-            r"\bSEBI\s*(?:registration|registered|reg\.?\s*no\.?|"
+            r"\bSEBI\s*(?:registration|registered\s*(?:no\.?|number)|reg\.?\s*no\.?|"
             r"registration\s*(?:no\.?|number))\s*[:#-]?\s*"
             r"(?P<identifier>[A-Z0-9][A-Z0-9/-]{3,})\b",
             re.IGNORECASE,
@@ -110,7 +110,7 @@ _REGULATORY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "RBI",
         re.compile(
-            r"\bRBI\s*(?:registration|registered|reg\.?\s*no\.?|"
+            r"\bRBI\s*(?:registration|registered\s*(?:no\.?|number)|reg\.?\s*no\.?|"
             r"registration\s*(?:no\.?|number))\s*[:#-]?\s*"
             r"(?P<identifier>[A-Z0-9][A-Z0-9/-]{3,})\b",
             re.IGNORECASE,
