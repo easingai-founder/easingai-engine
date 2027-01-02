@@ -116,6 +116,39 @@ class ReviewAction(StrEnum):
     REQUEST_MORE_INFO = "request_more_info"
 
 
+class SourcePlatform(StrEnum):
+    """Canonical origin platform for submitted or API-ingested artifacts."""
+
+    USER_SUBMISSION = "user_submission"
+    META_AD_LIBRARY = "meta_ad_library"
+    INSTAGRAM_GRAPH = "instagram_graph"
+    WEB_URL = "web_url"
+    EMAIL = "email"
+    MESSAGING = "messaging"
+    OTHER = "other"
+
+
+class CoverageScope(StrEnum):
+    """Explicit legal/API coverage scope so partial platform visibility is never hidden."""
+
+    GLOBAL_USER_SUBMITTED = "global_user_submitted"
+    UK_EU_COMMERCIAL_1Y = "uk_eu_commercial_1y"
+    GLOBAL_POLITICAL_ISSUE_7Y = "global_political_issue_7y"
+    IG_BUSINESS_DISCOVERY = "ig_business_discovery"
+    IG_HASHTAG_30_PER_7D = "ig_hashtag_30_per_7d"
+    UNKNOWN = "unknown"
+
+
+class ClaimVerificationStatus(StrEnum):
+    """Fail-closed verification status for regulatory or authority claims."""
+
+    UNVERIFIED_CLAIM = "unverified_claim"
+    VERIFIED_OFFICIAL_REGISTRY = "verified_official_registry"
+    CONTRADICTED = "contradicted"
+    INCONCLUSIVE = "inconclusive"
+    NOT_APPLICABLE = "not_applicable"
+
+
 class TextSpan(BaseModel):
     """Zero-based character offsets within extracted or submitted text."""
 
@@ -187,6 +220,13 @@ class Artifact(BaseModel):
     )
     parent_artifact_id: NonEmptyId | None = None
     storage_ref: str | None = Field(default=None, max_length=512)
+    source_platform: SourcePlatform | None = None
+    external_id: str | None = Field(
+        default=None,
+        max_length=256,
+        description="Upstream platform identifier (e.g., Meta Ad Library ID or IG media ID).",
+    )
+    coverage_scope: CoverageScope | None = None
     ingested_at: datetime = Field(default_factory=utc_now)
     metadata: dict[str, Any] = Field(default_factory=dict)
 
@@ -207,6 +247,7 @@ class EvidenceItem(BaseModel):
     excerpt: str | None = Field(default=None, max_length=4000)
     anchor: EvidenceAnchor | None = None
     confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    claim_status: ClaimVerificationStatus | None = None
     raw_attributes: dict[str, Any] = Field(default_factory=dict)
     created_at: datetime = Field(default_factory=utc_now)
 
@@ -372,6 +413,9 @@ class ArtifactIngestRequest(BaseModel):
     source_url: HttpUrl | None = None
     filename: str | None = Field(default=None, max_length=255)
     mime_type: str | None = Field(default=None, max_length=128)
+    source_platform: SourcePlatform | None = None
+    external_id: str | None = Field(default=None, max_length=256)
+    coverage_scope: CoverageScope | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
 
     @model_validator(mode="after")

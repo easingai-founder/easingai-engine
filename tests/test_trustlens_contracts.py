@@ -235,3 +235,17 @@ def test_openapi_contract_matches_exporter_and_covers_core_endpoints() -> None:
         "/v1/trustlens/webhooks/inbound/{source}",
     }
     assert required.issubset(paths)
+
+
+def test_openapi_includes_meta_provenance_and_unverified_claim_fields() -> None:
+    spec = json.loads(OPENAPI_PATH.read_text(encoding="utf-8"))
+    schemas = spec["components"]["schemas"]
+
+    artifact_props = schemas["Artifact"]["properties"]
+    ingest_props = schemas["ArtifactIngestRequest"]["properties"]
+    for field in ("source_platform", "external_id", "coverage_scope"):
+        assert field in artifact_props
+        assert field in ingest_props
+
+    assert "unverified_claim" in schemas["ClaimVerificationStatus"]["enum"]
+    assert "claim_status" in schemas["EvidenceItem"]["properties"]
