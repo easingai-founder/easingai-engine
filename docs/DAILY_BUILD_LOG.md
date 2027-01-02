@@ -287,3 +287,15 @@ Spend policy: hard USD $0. No paid provider calls, browser-agent runs, deep rese
 - Spend: $0. No external provider calls, top-ups, deployments or billable actions.
 - Blockers: Official regulator/broker registry verification is not implemented; all regulatory/registration claims must remain unverified until an official registry adapter is connected. OCR bounding-box and audio/video timestamp anchors require upstream modality extractors. Meta/Instagram credentials are not needed for this offline text baseline and were not used. AIsa authenticated balance/usage was not available in this run.
 - Next action: Add explicit regulator/registration claim extraction with an `unverified_claim` state and exact text spans, then test that self-declared IDs are never represented as verified.
+
+
+## 2027-01-02 — TL-019 regulatory registration claim extraction
+
+- Inspection: Verified repository default branch `main` at `da9fc31d57384eeba18d896e9549e52b990719e6`, active branches, open PRs, TL-019 issue #25, and PR #31. PR #31 is open/draft and not merged; its prior head `73fa98a` has a successful EDIF CI run [53079089747](https://github.com/easingai-founder/easingai-engine/actions/runs/53079089747). PR #8 is historical/merged and was not modified.
+- Implementation: Extended `src/trustlens/detectors/financial_scam.py` with exact-span extraction for self-declared SEBI, RBI, FCA and SEC registration identifiers. Every extracted item is explicitly `unverified_claim`; the detector has no registry adapter and never promotes an ad's self-declared identifier to verified. Added a tailored official-register verification checklist item.
+- Tests: Extended `tests/test_financial_scam.py` with SEBI/RBI/FCA/SEC identifier fixtures, exact source-span assertions, and explicit fail-closed status assertions.
+- Commits: [implementation](https://github.com/easingai-founder/easingai-engine/commit/293d506bcb9f014cda552bd124a03df6aabe858c); [fixture tests](https://github.com/easingai-founder/easingai-engine/commit/a17f95beac8e741cb258427d87a6b0e70a02da8d). Existing PR #31 branch updated; no new PR created.
+- CI: Prior baseline head `73fa98a` passed [run 53079089747](https://github.com/easingai-founder/easingai-engine/actions/runs/53079089747). The new implementation/test commits require a fresh run on the final log-bearing head. No local repository checkout was available in this run; Ruff, mypy and pytest were not executed locally.
+- Spend: $0. No provider calls, paid actions, top-ups or deployments.
+- Blockers: Official registry lookups still require an approved source/API and verification contract; OCR and media time anchors require upstream modality extractors. AIsa authenticated read-only account access was unavailable. No issue was closed and PR #8 was not changed.
+- Next action: Verify CI on the final commit; then add benign/ambiguous fake-authority and lookalike-entity fixtures before designing any official-registry adapter.
